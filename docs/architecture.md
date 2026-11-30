@@ -16,7 +16,8 @@ flowchart LR
 - **Visor** (`frontend/`): the browser app. It calls the API through a client whose types are
   generated from the API's OpenAPI schema, so a change in the API that the visor does not follow
   fails the checks.
-- **Logfire**: receives the traces and errors of the API and the visor in production.
+- **Logfire**: receives the traces and errors of the API and the visor in production. It is also how a
+  coding agent sees production: `.mcp.json` and `.codex/config.toml` declare Logfire's MCP server.
 
 ## Where things are
 

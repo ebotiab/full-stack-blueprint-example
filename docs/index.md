@@ -24,7 +24,7 @@ This site is the documentation of My Project for the people who use it and work 
 
 - **[Handing work to agents](working-with-agents.md)**
 
-    How work is written as issues, approved and taken by coding agents.
+    How work is written as issues, approved and taken by coding agents, also from a cloud session.
 
 </div>
 
