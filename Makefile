@@ -40,7 +40,7 @@ FRONTEND_STEPS := \
 	"Visor build (vite build)::cd frontend && npx vite build" \
 	"Visor browser tests (Playwright)::cd frontend && npx playwright test"
 
-.PHONY: help doctor setup dev check check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down
+.PHONY: help doctor setup github-setup dev check check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-15s %s\n", $$1, $$2}'
@@ -57,6 +57,9 @@ setup: ## Install dependencies, start PostgreSQL, migrate and generate the API s
 		"PostgreSQL (docker compose)::$(MAKE) db-up" \
 		"Migrations::cd backend && uv run my-project migrate" \
 		"API schema and types::$(MAKE) types"
+
+github-setup: ## Create the agent workflow's labels and pinned queue issue on GitHub (needs gh; safe to repeat)
+	@bash scripts/github-setup.sh
 
 dev: ## Run the API (:$(API_PORT)) and the visor (:$(WEB_PORT)) with reload; Ctrl-C stops both
 	@$(MAKE) migrate
