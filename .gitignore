@@ -16,6 +16,10 @@ test-results/
 playwright-report/
 *.tsbuildinfo
 
+# The documentation site built by `make docs-build`, and Zensical's cache
+/site/
+/.cache/
+
 # Local settings and secrets
 .env
 .env.local

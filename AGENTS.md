@@ -23,6 +23,7 @@ answers and is only changed by `copier update` (see "Template updates").
   - `src/api/client.ts`: the typed API client (`openapi-fetch`). `src/api/schema.d.ts` is generated from `backend/openapi.json`: never edit it.
   - `src/RequireSignIn.tsx`: the sign-in form, shown until `/api/auth/me` answers with a user; then `App`. The session cookie is HttpOnly: the visor never sees a token and never stores one.
   - `src/**/*.test.ts`: unit tests (Vitest). `e2e/`: browser tests (Playwright); they answer `/api` themselves with `page.route`.
+- `docs/`: the documentation site for the people who use the project, in Markdown, built by Zensical. `zensical.toml`: its title, menu (`nav`) and theme. `.github/workflows/docs.yml` publishes it to GitHub Pages from `main`.
 - `Makefile`: one target per task (below). `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `db-name.sh`, `github-setup.sh`).
 - `docker-compose.yml`: the local PostgreSQL 18 on port 5434, one Compose project (`my-project`) shared by every checkout of the repository.
 - `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Its `ty preview` job is informational: it never fails. `.github/dependabot.yml`: weekly grouped dependency updates. `.github/ISSUE_TEMPLATE/task.yml`: the issue form, with the sections of "Issues" below.
@@ -56,6 +57,8 @@ code, and the multi-step ones print a summary of what passed and failed.
 | `make fmt` | Formats and auto-fixes (ruff, oxfmt). |
 | `make types` | Regenerates `backend/openapi.json` and `frontend/src/api/schema.d.ts`. Run it after any API change. |
 | `make migrate` | Applies pending migrations to the local database. |
+| `make docs` | Serves the documentation site on :8001 with live reload (it keeps running: for people, or in the background). |
+| `make docs-build` | Builds the site into `site/` and fails on warnings such as a broken link. Part of `make check`. |
 
 Single checks while working: `cd backend && uv run pytest tests/test_api.py -k healthz`, `cd frontend && npx playwright test e2e/home.spec.ts`.
 
@@ -214,6 +217,11 @@ its level, stop and say so on the issue instead of pushing through.
   as `tests/test_agent.py` does. The route needs a signed-in user (`CurrentUser`).
   The `building-pydantic-ai-agents` skill has the patterns; Logfire is already set up for the
   agent (`instrument_agent` in `observability.py`).
+- **Documentation.** `docs/` is written for people who have not seen the code: what the project
+  does, how to use it and why. When a change alters something a page describes, update the page in
+  the same pull request. A new page is a Markdown file in `docs/` listed under `nav` in
+  `zensical.toml`; link pages with relative paths (`[API](api.md)`), which `make docs-build`
+  checks. Instructions for agents stay in this file, never in `docs/`.
 - **Configuration.** New settings go in `settings.py` with a local default and the `MY_PROJECT_` prefix,
   and in `backend/.env.example`. Secrets never enter the repository; everything runs locally without credentials.
 - **Library skills are generic; this file wins.** Where a linked library skill and this file or

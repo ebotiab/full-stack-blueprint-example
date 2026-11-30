@@ -7,7 +7,7 @@ api_public_url: https://full-stack-blueprint-example-api.onrender.com
 auth: sessions
 commit_style: gitmoji
 description: A FastAPI API with a React visor.
-docs: markdown
+docs: zensical
 email: none
 env_prefix: MY_PROJECT_
 github_repo: ebotiab/full-stack-blueprint-example
