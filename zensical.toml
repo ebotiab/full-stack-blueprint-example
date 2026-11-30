@@ -1,0 +1,69 @@
+# The documentation site, built by Zensical (https://zensical.org) from the Markdown in docs/.
+#
+#   make docs         serve it with live reload on http://localhost:8001
+#   make docs-build   build it into site/ and fail on warnings such as a broken link (in make check)
+#
+# .github/workflows/docs.yml publishes it to GitHub Pages on every push to main that changes it.
+[project]
+site_name = "My Project"
+site_description = "A FastAPI API with a React visor."
+# Where GitHub Pages serves the site. Change it if you use a custom domain.
+site_url = "https://ebotiab.github.io/full-stack-blueprint-example/"
+repo_url = "https://github.com/ebotiab/full-stack-blueprint-example"
+repo_name = "ebotiab/full-stack-blueprint-example"
+edit_uri = "edit/main/docs/"
+
+# The menu. A page that is not listed here is built but has no entry: add each new page.
+nav = [
+  { "Home" = "index.md" },
+  { "Getting started" = "getting-started.md" },
+  { "Architecture" = "architecture.md" },
+  { "API" = "api.md" },
+  { "Accounts" = "accounts.md" },
+  { "Deployment" = "deployment.md" },
+  { "Handing work to agents" = "working-with-agents.md" },
+  { "Commit style and template updates" = "maintenance.md" },
+]
+
+[project.theme]
+language = "en"
+features = [
+  "content.action.edit",
+  "content.code.annotate",
+  "content.code.copy",
+  "content.tabs.link",
+  "navigation.footer",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]
+
+# Follows the reader's system setting, with a switch in the header.
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to light mode"
+
+# What the pages can use beyond plain Markdown: notes (`!!! note`), collapsible blocks, tabs,
+# highlighted code and Mermaid diagrams.
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences.custom_fences = [
+  { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },
+]
+pymdownx.tabbed.alternate_style = true

@@ -29,7 +29,8 @@ BACKEND_STEPS := \
 	"Python types (pyright)::cd backend && uv run pyright" \
 	"OpenAPI schema up to date (backend/openapi.json)::$(MAKE) openapi-check" \
 	"Python tests (pytest + PostgreSQL)::cd backend && MY_PROJECT_TEST_DATABASE_URL='$(TEST_DATABASE_URL)' uv run pytest" \
-	"Library skills resolve (.agents/skills)::bash scripts/check-skills.sh"
+	"Library skills resolve (.agents/skills)::bash scripts/check-skills.sh" \
+	"Docs build (zensical)::$(MAKE) docs-build"
 
 FRONTEND_STEPS := \
 	"Visor format (oxfmt)::cd frontend && npm run --silent fmt:check" \
@@ -40,7 +41,7 @@ FRONTEND_STEPS := \
 	"Visor build (vite build)::cd frontend && npx vite build" \
 	"Visor browser tests (Playwright)::cd frontend && npx playwright test"
 
-.PHONY: help doctor setup github-setup dev check check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down
+.PHONY: help doctor setup github-setup dev check check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down docs docs-build
 
 help: ## List the tasks
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-15s %s\n", $$1, $$2}'
@@ -68,7 +69,7 @@ dev: ## Run the API (:$(API_PORT)) and the visor (:$(WEB_PORT)) with reload; Ctr
 		(cd frontend && API_PORT=$(API_PORT) npm run dev -- --port $(WEB_PORT) --strictPort) & \
 		wait
 
-check: ## Everything the CI checks: format, lint, types, API contract, tests, build, Playwright
+check: ## Everything the CI checks: format, lint, types, API contract, tests, docs, build, Playwright
 	@$(MAKE) db-up
 	@$(STEPS) $(BACKEND_STEPS) $(FRONTEND_STEPS)
 
@@ -117,3 +118,11 @@ db-up: ## Start the local PostgreSQL (docker compose) and create this checkout's
 
 db-down: ## Stop the local PostgreSQL for every checkout (the data stays in a Docker volume)
 	@docker compose stop postgres
+
+DOCS_PORT ?= 8001
+
+docs: ## Serve the documentation site (docs/) on :$(DOCS_PORT) with live reload
+	@cd backend && uv run zensical serve --config-file ../zensical.toml --dev-addr localhost:$(DOCS_PORT)
+
+docs-build: ## Build the documentation site into site/; fails on warnings such as a broken link
+	@cd backend && uv run zensical build --strict --config-file ../zensical.toml
