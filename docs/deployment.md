@@ -28,11 +28,29 @@ None of them is needed to develop locally.
 `aws-eu-central-1`). Copy two connection strings from "Connect": the **direct** one, and the
 **pooled** one (host with `-pooler`).
 
-**Logfire.** Create a project at https://logfire.pydantic.dev. Create a **write token** (Settings →
-Write tokens) for the API's `LOGFIRE_TOKEN`, and a **read token** (Settings → Read tokens) for
-`my-project obs status`: save it in `~/.config/my-project/logfire-read-token` or export it as `LOGFIRE_READ_TOKEN`. For browser errors,
-create a frontend application in the project (Frontend → Applications) and set the two values it generates in Vercel:
-its restricted token as `VITE_LOGFIRE_TOKEN` and the URL of the project's region as `VITE_LOGFIRE_BASE_URL`.
+**Logfire.** Logfire is how your coding agent sees production: the API sends a trace of every
+request, the visor sends the errors of the browser, and the agent queries them through Logfire's MCP
+server instead of guessing ("is the commit I merged live and without errors?", "what failed at
+21:40?"). Create a project at https://logfire.pydantic.dev in the **EU** region: the project was
+generated for it (`logfire_region` in `.copier-answers.yml`), and a Logfire account stays in the
+region where it signed up. If Logfire then offers a prompt to paste to your coding agent, skip
+it: this project is already instrumented. What to create there:
+
+- A **write token** (Settings → Write tokens): `LOGFIRE_TOKEN` on the API's platform.
+- A **read token** (Settings → Read tokens) for `my-project obs status`: save it in
+  `~/.config/my-project/logfire-read-token` or export it as `LOGFIRE_READ_TOKEN`.
+- A **frontend application** (Frontend → Applications), for browser errors. Set the two values
+  it generates in Vercel: its restricted token as `VITE_LOGFIRE_TOKEN` and the region's URL,
+  `https://logfire-eu.pydantic.dev`, as `VITE_LOGFIRE_BASE_URL`. The visor sends only the traces that
+  had an error, so healthy browser traffic does not show up: `frontend/src/telemetry.ts` says
+  which two lines to remove to see it.
+- **Access for the agent.** The MCP server is declared in `.mcp.json` (Claude Code) and
+  `.codex/config.toml` (Codex). On your computer it signs in through the browser the first time:
+  `/mcp` in Claude Code, `codex mcp login logfire` in Codex. A cloud session cannot open a
+  browser: it needs an **API key** (Settings → API Keys) with the scope `project:read`, plus
+  `project:read_alert` to see issues; [Cloud sessions](working-with-agents.md#cloud-sessions) says where it goes.
+
+For an account in the other region, run `copier update --defaults --data logfire_region=us`.
 
 **API (Render).** Dashboard → New → Blueprint → this repository. Render reads `render.yaml`
 (Docker, Frankfurt, free plan, health check `/api/healthz`) and asks for the secrets: `DATABASE_URL`
@@ -61,7 +79,9 @@ and the queue issue of [Handing work to agents](working-with-agents.md).
 **First administrator.** Once the API is deployed, create it against the production database:
 `printf '%s\n' "$PASSWORD" | DATABASE_URL="<Neon direct URL>" uv run my-project users create --email … --admin` from `backend/`.
 
-**After a deploy.** `cd backend && uv run my-project obs status --commit <sha> --wait 15` says when the commit is live
-and lists any error since.
+**After a deploy.** Ask your agent whether the commit is live and without errors: it looks in
+Logfire (the `look-at-production` skill). From your terminal,
+`cd backend && uv run my-project obs status --commit <sha> --wait 15` says when the commit is live and
+lists any error since.
 
 <!-- Add here the production addresses and what to look at when something fails. -->

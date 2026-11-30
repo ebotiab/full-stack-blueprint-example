@@ -1,16 +1,31 @@
 #!/usr/bin/env bash
 # Start this project's shared containers, provision this checkout's databases and point a
 # linked worktree's backend/.env at its development database.
+#
+# Without a running Docker (a cloud coding session), it uses a PostgreSQL that already answers on
+# the project's port with the container's user and password (scripts/cloud-setup.sh starts one).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dev=$1
 local_postgres=$2
 test_db=$dev-test
-pg=(docker compose exec -T postgres)
 user=my_project
 
-docker compose up -d --wait postgres \
-  || docker compose up -d --wait postgres
+if docker info >/dev/null 2>&1; then
+  pg=(docker compose exec -T postgres)
+  docker compose up -d --wait postgres \
+    || docker compose up -d --wait postgres
+else
+  # psql and createdb then run here, not in the container, and read the server from PG* variables.
+  port=${local_postgres##*:}
+  export PGHOST=localhost PGPORT="$port" PGPASSWORD="$user"
+  pg=(env)
+  if ! command -v psql >/dev/null 2>&1 || ! psql -XAtq -U "$user" -d "$user" -c 'SELECT 1' >/dev/null 2>&1; then
+    echo "Docker is not running, and no PostgreSQL on localhost:$port accepts the user '$user'." >&2
+    echo "Start Docker; in a cloud session, scripts/cloud-setup.sh starts that PostgreSQL." >&2
+    exit 1
+  fi
+fi
 
 database_exists() {
   "${pg[@]}" psql -XAt -v ON_ERROR_STOP=1 -U "$user" -d "$user" -v db="$1" <<'SQL'

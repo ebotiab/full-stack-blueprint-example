@@ -1,0 +1,7 @@
+# Project settings for Codex. Codex reads this file only in a project it trusts.
+#
+# Logfire's MCP server is how an agent sees production (AGENTS.md, "Seeing production"; the
+# same server is declared for Claude Code in .mcp.json). `codex mcp login logfire` signs in through
+# the browser the first time.
+[mcp_servers.logfire]
+url = "https://logfire-eu.pydantic.dev/mcp"

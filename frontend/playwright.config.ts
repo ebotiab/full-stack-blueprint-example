@@ -31,7 +31,16 @@ export default defineConfig({
   workers: process.env.CI ? undefined : Number(process.env.E2E_WORKERS ?? 2),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
-  use: { baseURL, trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  use: {
+    baseURL,
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
+    // Where Playwright cannot download its own browser (a cloud coding session), E2E_CHROME_PATH
+    // names a Chrome that is already installed (scripts/cloud-setup.sh sets it).
+    launchOptions: process.env.E2E_CHROME_PATH
+      ? { executablePath: process.env.E2E_CHROME_PATH }
+      : {},
+  },
   webServer: {
     env: { VITE_PUBLIC_DEMO: 'true' },
     command: `npm run dev -- --port ${port} --strictPort --host 127.0.0.1`,

@@ -54,8 +54,8 @@ setup: ## Install dependencies, start PostgreSQL, migrate and generate the API s
 	@$(STEPS) \
 		"Python dependencies (uv sync)::cd backend && uv sync" \
 		"Visor dependencies (npm)::cd frontend && if [ -f package-lock.json ]; then npm ci; else npm install; fi" \
-		"Playwright browser (Chromium)::cd frontend && npx playwright install chromium" \
-		"PostgreSQL (docker compose)::$(MAKE) db-up" \
+		"Playwright browser (Chromium)::cd frontend && if [ -n \"$${E2E_CHROME_PATH:-}\" ]; then echo \"Using the Chrome at $${E2E_CHROME_PATH:-}\"; else npx playwright install chromium; fi" \
+		"PostgreSQL::$(MAKE) db-up" \
 		"Migrations::cd backend && uv run my-project migrate" \
 		"API schema and types::$(MAKE) types"
 
@@ -113,7 +113,7 @@ migrate: ## Apply pending SQL migrations to the local database
 	@$(MAKE) db-up
 	@cd backend && uv run my-project migrate
 
-db-up: ## Start the local PostgreSQL (docker compose) and create this checkout's databases
+db-up: ## Start the local PostgreSQL (docker compose; without Docker, the one already on its port) and create this checkout's databases
 	@bash scripts/db-up.sh "$(DB_NAME)" "$(LOCAL_POSTGRES)"
 
 db-down: ## Stop the local PostgreSQL for every checkout (the data stays in a Docker volume)
