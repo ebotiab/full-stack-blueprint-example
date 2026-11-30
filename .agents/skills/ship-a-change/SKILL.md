@@ -6,10 +6,11 @@ description: >-
 
 # Ship a change
 
-The rules behind each step are in `AGENTS.md` ("Before opening a pull request", "Conventions").
-This is the order.
+The rules behind each step are in `AGENTS.md` ("How the work flows", "Before opening a pull
+request", "Conventions"). This is the order.
 
-1. **Branch.** Work on a branch off an up-to-date `main`, one task per branch.
+1. **Branch.** Work on a branch off an up-to-date `main`, one task per branch. When the task is
+   an issue, read all of it first: its "Done when" is what the pull request answers to.
 2. **API changed?** Run `make types` and keep the regenerated `backend/openapi.json` and `frontend/src/api/schema.d.ts`.
    Schema changed? A new migration file, never an edit of an applied one (`make migrate` applies it locally).
 3. **Check.** `make fmt`, then `make check`. Fix until the summary says every step passed.
@@ -17,10 +18,19 @@ This is the order.
 4. **Commit and push.** Follow `AGENTS.md`, "Commit style": `commit_style=gitmoji`,
    one Unicode emoji, a space and an English imperative summary
    (for example, `🐛 Reject expired sessions`). Include lockfiles when dependencies changed.
-5. **Pull request.** `gh pr create` with a description that says what changes, why, what to look at
-   in review and which checks passed. The title uses the same commit style and summarizes the
-   whole change. If the task closes an issue, add `Closes #N`.
-6. **Merge on green.** When nothing is left to decide. `--auto` waits for the CI only if `main`
+5. **Pull request.** `gh pr create`. The title uses the same commit style and summarizes the
+   whole change. The description has these sections, in this order:
+   - What changes and why, in a few lines, with `Closes #N` when the task is an issue (`Part of
+     #N` for a part of a wider issue that is not the last one).
+   - **Done when**: each criterion of the issue with the test that checks it (file and test
+     name), or the look that confirms it. Without an issue, what was asked, in the same form.
+   - **Decisions made**: the choices the owner might have made differently, a line each with its
+     reason, or "None".
+   - **Review**: what deserves attention, and which checks passed.
+   - **How to see it**: the screen and the steps (where to go, what to do, what appears), or the
+     command to run for a change with no screen.
+6. **Merge on green.** When nothing is left to decide and, for a risky change, an agent that did
+   not write it has reviewed it (`AGENTS.md`, "A second pair of eyes"). `--auto` waits for the CI only if `main`
    requires its checks, and merging is deploying. First normalize the final PR title to the
    selected style, including bot PRs, then read `pr_title=$(gh pr view --json title --jq .title)`.
    Pass it explicitly as the squash subject: GitHub's default can use an individual commit's

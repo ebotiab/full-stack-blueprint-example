@@ -23,9 +23,9 @@ answers and is only changed by `copier update` (see "Template updates").
   - `src/api/client.ts`: the typed API client (`openapi-fetch`). `src/api/schema.d.ts` is generated from `backend/openapi.json`: never edit it.
   - `src/RequireSignIn.tsx`: the sign-in form, shown until `/api/auth/me` answers with a user; then `App`. The session cookie is HttpOnly: the visor never sees a token and never stores one.
   - `src/**/*.test.ts`: unit tests (Vitest). `e2e/`: browser tests (Playwright); they answer `/api` themselves with `page.route`.
-- `Makefile`: one target per task (below). `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `db-name.sh`).
+- `Makefile`: one target per task (below). `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `db-name.sh`, `github-setup.sh`).
 - `docker-compose.yml`: the local PostgreSQL 18 on port 5434, one Compose project (`my-project`) shared by every checkout of the repository.
-- `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Its `ty preview` job is informational: it never fails. `.github/dependabot.yml`: weekly grouped dependency updates.
+- `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Its `ty preview` job is informational: it never fails. `.github/dependabot.yml`: weekly grouped dependency updates. `.github/ISSUE_TEMPLATE/task.yml`: the issue form, with the sections of "Issues" below.
 - `render.yaml`: the Render Blueprint of the API. `backend/Dockerfile`: its image.
 - `frontend/vercel.json`: the visor on Vercel; it proxies `/api` to the API, so there is no CORS.
   `x-vercel-enable-rewrite-caching: 0` keeps Vercel's CDN from caching what the proxy returns.
@@ -33,7 +33,7 @@ answers and is only changed by `copier update` (see "Template updates").
   with `MY_PROJECT_ORIGIN_SECRET` set to the same value, the API answers 403 to /api requests that skip
   Vercel (`api/main.py`, `only_through_vercel`). Scripts then call the API at the visor's domain.
 - `.agents/skills/`: skills for agents (`.claude/skills` links here). The project's own procedures
-  (`change-the-api`, `ship-a-change`) are directories; `fastapi`, `typer`,
+  (`change-the-api`, `ship-a-change`, `write-an-issue`, `take-the-next-issue`) are directories; `fastapi`, `typer`,
   `building-pydantic-ai-agents`, `logfire-evals`, `logfire-gateway` and
   `logfire-instrumentation` are links to the skills those libraries ship in `backend/.venv`, so they
   follow the installed version (`make setup` creates their targets, `make check` checks them). Never
@@ -48,6 +48,7 @@ code, and the multi-step ones print a summary of what passed and failed.
 | --- | --- |
 | `make doctor` | Checks uv, Node and Docker; says how to fix what is missing. |
 | `make setup` | Installs dependencies, starts PostgreSQL, migrates and generates the API schema and types. Safe to repeat. |
+| `make github-setup` | Creates the labels and the pinned queue issue of "How the work flows" on GitHub. Needs `gh` signed in; changes nothing that exists. Not part of `make setup`. |
 | `make dev` | Runs the API on :8000 and the visor on :5173 with reload. |
 | `make check` | Everything the CI checks. Must pass before a pull request. |
 | `make test` | pytest and Vitest. `make e2e` runs Playwright. |
@@ -57,6 +58,88 @@ code, and the multi-step ones print a summary of what passed and failed.
 | `make migrate` | Applies pending migrations to the local database. |
 
 Single checks while working: `cd backend && uv run pytest tests/test_api.py -k healthz`, `cd frontend && npx playwright test e2e/home.spec.ts`.
+
+## How the work flows
+
+Each task runs in a new session that knows nothing of earlier ones, so what was agreed lives
+here, in a skill or on the issue. The owner is the person who directs the project; in a session
+they started, they are the user.
+
+- **The queue.** The label `approved` means the owner approved the issue: take it without asking.
+  An issue without it is an idea, not a task. The open issue labelled `queue`, pinned, lists the
+  approved issues in the order to take them; `parked` means not now, or that a session stopped on
+  it and the owner has to look. A `demanding` issue is never taken from the queue: the owner reviews its plan first. A task the owner gives in the session
+  needs no label, and everything below applies to it too. The `take-the-next-issue` skill picks
+  from the queue; `make github-setup` creates the labels and the queue issue.
+- **One at a time where branches collide.** Migration numbers and the generated API files
+  (`backend/openapi.json`, `frontend/src/api/schema.d.ts`) collide between branches: at most one task in
+  progress adds a migration or changes the API. Before starting one, look at the open pull requests
+  (`gh pr list`); if one of them does, take a different task. Other tasks run beside it in their
+  own worktrees. When `main` moved under your branch, merge it, give your migration the next free
+  number (your development database applied it under the old one: drop that database, "Git
+  worktrees" below, and run `make setup`) and run `make types`.
+- **Decide; do not ask.** The implementation, names, the layout within the conventions below,
+  tests, migrations that only add and merging on green are yours to decide. Record each choice the
+  owner might have made differently under "Decisions made" in the pull request, so that they can
+  disagree afterwards.
+- **Ask first.** Only these, before doing them: a migration that drops or rewrites data; a new
+  cloud service or anything that costs money; exempting a dependency from the 7-day rule; a change
+  to sign-in or to who can read or change whose data; sending data somewhere it did not go before;
+  a doubt about the purpose of the task that would be expensive to undo. Ask on the issue, and in
+  the session when the owner is there.
+- **Done is the criteria, not an impression.** The issue's "Done when" defines done. Write the
+  test of a rule before its code, map each criterion to its test in the pull request, and never
+  weaken a test or a criterion to reach green: if a criterion is wrong, say so on the issue and
+  stop.
+- **Stay inside the issue.** Anything else you notice becomes a new issue (`write-an-issue`),
+  without `approved`.
+- **When to stop.** After three real attempts at the same failing check (three different fixes,
+  not reruns), when the task turns out harder than its level, or when it needs something from "Ask
+  first" and the owner is not in the session: push the branch, write on the issue what was tried
+  and what fails, label it `parked` so that no other session retakes it, and end the session. An
+  unfinished branch with that note is a good result.
+- **A second pair of eyes.** Before merging a risky change (a migration, sign-in, anything
+  `demanding`), have it reviewed by an agent that did not write it: a new session or a subagent
+  that gets the issue and the diff, nothing else. Fix what it finds or answer it in the pull
+  request.
+- **Show the owner.** The pull request ends with "How to see it": the screen and the steps, in a
+  few lines. `ship-a-change` lists the sections of the description.
+- **Leave what the next session needs.** A lesson that cost time goes into this file or a skill
+  in the same pull request: what the next session could not find out alone, not a diary.
+
+## Issues
+
+Work is described in GitHub issues written for agents: the session that takes one has seen none
+of the conversation that produced it. Use the `write-an-issue` skill for every new issue; the
+issue form on GitHub (`.github/ISSUE_TEMPLATE/task.yml`) asks a person for the same sections.
+
+**Issues say when they are done.** Next to why, what to do and the rules to keep, an issue has
+"Done when": observable behaviours, each checkable by a test or by a look of a few seconds that
+the criterion itself describes. "Out of scope" names what a reader might expect and is not part of
+it. A wide issue lists "Parts": one pull request per part, and the last one closes the issue. The
+criteria are written with the issue, before any code: the session that implements is not the one
+that defines done.
+
+Every issue opens with its **level** and a few words of why (`standard: a new
+route and its screen, both covered by the skills`) and carries the matching label
+(`level:standard`). The level says how much model the task needs, so that the most capable one is spent where it matters and
+lighter ones do what they can. Whoever creates the issue chooses it, usually an agent that has
+just explored the code, which is the cheapest moment to judge it.
+
+| Level | What it is | Model and effort |
+| --- | --- | --- |
+| `light` | A small, well-specified change that follows an existing pattern in one area. | A mid-tier model at medium effort. |
+| `standard` | A feature across the API and a screen that the skills cover, or logic with real edge cases (dates, recurrences, parsing). | A high-tier model at medium effort; high effort when the issue says so. |
+| `demanding` | A decision that is expensive to get wrong: security and privacy, the data model of something new, a cross-cutting change, anything that acts for the user. | The most capable model, or the high tier at high effort, with the plan reviewed by the project's owner before any code. |
+
+The table names tiers, not models: model names age within months and each tool (Claude Code,
+Codex…) has its own. Issues and labels only ever carry the level; if the project wants the
+current model names written down, this table is the one place for them.
+
+The exit is the same at every level, `make check` and the `ship-a-change` skill: the checks, the
+typed contract and the skills carry much of the judgement, which is what makes a lighter model
+safe. Take an issue only when your model and effort cover its level. If it turns out harder than
+its level, stop and say so on the issue instead of pushing through.
 
 ## Before opening a pull request
 
@@ -68,7 +151,8 @@ Single checks while working: `cd backend && uv run pytest tests/test_api.py -k h
 ## Conventions
 
 - **Small pull requests.** One task per branch and per pull request, against `main`. The
-  description says what changes, why, what deserves attention in review and which checks passed.
+  description has the sections `ship-a-change` lists: what changes and why, "Done when",
+  "Decisions made", what deserves attention in review and "How to see it".
   Commit subjects, PR titles and final squash subjects follow "Commit style" below.
 - **Merge on green.** When the pull request is complete (final description, nothing left to
   decide), mark it with `gh pr merge --squash --auto`: GitHub merges it as soon as the required

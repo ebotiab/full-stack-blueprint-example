@@ -1,13 +1,27 @@
 #!/usr/bin/env bash
-# Check that every library skill linked in .agents/skills/ resolves to a skill (`make check`).
+# Check that every skill in .agents/skills/ resolves to a skill (`make check`).
 #
 # The libraries the project uses ship agent skills inside their packages; .agents/skills/ links
 # to them in backend/.venv, so an agent reads the guidance of the installed version. A link stops
 # resolving when the package moves or drops its skill, or when the Python version in the path
-# changes. The project's own skills (plain directories) are not checked here.
+# changes. The project's own skills are plain directories: each needs a SKILL.md whose `name` is
+# the directory's name, which is how agents find a skill.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+own=()
+for dir in .agents/skills/*/; do
+  dir=${dir%/}
+  [ -L "$dir" ] && continue
+  name=${dir##*/}
+  grep -qx "name: $name" "$dir/SKILL.md" 2>/dev/null || own+=("$dir")
+done
+if [ ${#own[@]} -gt 0 ]; then
+  echo "These project skills have no SKILL.md whose front matter says \`name: <directory name>\`:"
+  printf '  %s\n' "${own[@]}"
+  exit 1
+fi
+
 broken=()
 # The Python version in the links' paths (python3.14) must be the project's (backend/.python-version).
 python=$(cat backend/.python-version 2>/dev/null || true)

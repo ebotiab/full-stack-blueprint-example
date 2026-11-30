@@ -1,0 +1,62 @@
+# The issue form for a task an agent will take. Its sections are the ones AGENTS.md names
+# ("Issues"); agents write the same headings from the command line with the `write-an-issue`
+# skill, so every issue reads the same whoever created it. Keep the two in step.
+name: Task
+description: A task for a coding agent, with its level and when it is done.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The session that takes this issue has seen no conversation: write what it cannot find out
+        alone. After creating it, add the label of its level (`level:light`, `level:standard` or
+        `level:demanding`); it becomes a task when it also has `approved`.
+  - type: input
+    id: level
+    attributes:
+      label: Level
+      description: >-
+        light (a small change that follows an existing pattern), standard (a feature the skills
+        cover, or logic with real edge cases) or demanding (expensive to get wrong), and a few
+        words of why.
+      placeholder: "standard: a new route with real edge cases in its dates."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: Who needs this and what goes wrong without it.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What to do
+      description: The change as behaviour, and where it lands. Name the existing code to follow.
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Rules to keep
+      description: What must stay true while doing it, and what not to touch.
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: >-
+        One line per observable behaviour, each checkable by a test or by a look of a few seconds
+        that the line itself describes.
+      placeholder: "- `POST /api/stops` without a name answers 422."
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: Out of scope
+      description: What a reader might expect from the title and is not part of this issue.
+  - type: textarea
+    id: parts
+    attributes:
+      label: Parts
+      description: Only for a wide issue. The pull requests it takes, in order; the last one closes it.
