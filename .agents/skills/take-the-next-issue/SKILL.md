@@ -45,3 +45,6 @@ context. The rules are in `AGENTS.md`, "How the work flows"; this is the order.
 If you have to stop (`AGENTS.md`, "When to stop"): push the branch, write on the issue what was
 tried and what fails, run `gh issue edit <number> --add-label parked --remove-assignee @me`, and
 end the session.
+
+In a cloud session `gh issue …` and `gh pr …` are refused: `ship-a-change`, "In a cloud
+session", has the same commands through `gh api`.

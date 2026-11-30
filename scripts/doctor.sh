@@ -39,6 +39,13 @@ else
   bad "npm is not installed" "it comes with Node: reinstall Node 26 LTS from https://nodejs.org"
 fi
 
+# Without Docker (a cloud coding session), a PostgreSQL that already answers on the project's port
+# with the container's user and password does the same job (scripts/cloud-setup.sh starts one).
+pg_without_docker() {
+  command -v psql >/dev/null 2>&1 && PGPASSWORD=my_project \
+    psql -XAtq -h localhost -p 5434 -U my_project -d my_project -c 'SELECT 1' >/dev/null 2>&1
+}
+
 if command -v docker >/dev/null 2>&1; then
   if docker info >/dev/null 2>&1; then
     ok "docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) (daemon running)"
@@ -65,9 +72,13 @@ if command -v docker >/dev/null 2>&1; then
         bad "the container $container belongs to the Compose project $project, not $expected" "docker rm -f $container  (data lives in volumes, not containers: PostgreSQL's stays in ${project}_postgres18; make setup then starts this project's own and migrates it)"
       fi
     done
+  elif pg_without_docker; then
+    ok "PostgreSQL on localhost:5434, without Docker"
   else
     bad "docker is installed but its daemon is not running" "start Docker Desktop (or: sudo systemctl start docker)"
   fi
+elif pg_without_docker; then
+  ok "PostgreSQL on localhost:5434, without Docker"
 else
   bad "docker is not installed (needed for the local PostgreSQL)" "install Docker Desktop: https://docs.docker.com/get-docker/"
 fi

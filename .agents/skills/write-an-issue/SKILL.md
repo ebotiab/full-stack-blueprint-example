@@ -65,7 +65,8 @@ conversation. Write it right after exploring the code, when judging the work is 
 
    If `gh` answers that the label does not exist, the repository has not been set up: run
    `make github-setup` (it creates the labels and the queue issue, and changes nothing that
-   exists) and repeat the command.
+   exists) and repeat the command. In a cloud session `gh issue` is refused: `ship-a-change`,
+   "In a cloud session", has the same commands through `gh api`.
 
 Creating an issue does not start it, and a new issue is an idea until the owner approves it
 (`AGENTS.md`, "How the work flows"): never add `approved` yourself. Go on with the task in hand.

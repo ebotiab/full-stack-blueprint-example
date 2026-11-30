@@ -1,5 +1,5 @@
 # Changes here will be overwritten by Copier; do not edit by hand. Update with `copier update`.
-_commit: v0.14.0
+_commit: v0.15.0
 _src_path: gh:ebotiab/full-stack-blueprint
 agent: pydantic_ai
 api_deploy: render
@@ -12,6 +12,7 @@ email: none
 env_prefix: MY_PROJECT_
 github_repo: ebotiab/full-stack-blueprint-example
 jobs: none
+logfire_region: eu
 package_name: my_project
 postgres_port: 5434
 project_name: My Project

@@ -24,7 +24,7 @@ answers and is only changed by `copier update` (see "Template updates").
   - `src/RequireSignIn.tsx`: the sign-in form, shown until `/api/auth/me` answers with a user; then `App`. The session cookie is HttpOnly: the visor never sees a token and never stores one.
   - `src/**/*.test.ts`: unit tests (Vitest). `e2e/`: browser tests (Playwright); they answer `/api` themselves with `page.route`.
 - `docs/`: the documentation site for the people who use the project, in Markdown, built by Zensical. `zensical.toml`: its title, menu (`nav`) and theme. `.github/workflows/docs.yml` publishes it to GitHub Pages from `main`.
-- `Makefile`: one target per task (below). `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `db-name.sh`, `github-setup.sh`).
+- `Makefile`: one target per task (below). `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `db-name.sh`, `github-setup.sh`) and `cloud-setup.sh`, which prepares a cloud session; `.claude/settings.json` holds the `SessionStart` hook that runs it, and it does nothing on a laptop.
 - `docker-compose.yml`: the local PostgreSQL 18 on port 5434, one Compose project (`my-project`) shared by every checkout of the repository.
 - `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Its `ty preview` job is informational: it never fails. `.github/dependabot.yml`: weekly grouped dependency updates. `.github/ISSUE_TEMPLATE/task.yml`: the issue form, with the sections of "Issues" below.
 - `render.yaml`: the Render Blueprint of the API. `backend/Dockerfile`: its image.
@@ -33,8 +33,10 @@ answers and is only changed by `copier update` (see "Template updates").
   Its `routes` rule adds `x-origin-secret` (Vercel variable ORIGIN_SECRET) to every proxied request;
   with `MY_PROJECT_ORIGIN_SECRET` set to the same value, the API answers 403 to /api requests that skip
   Vercel (`api/main.py`, `only_through_vercel`). Scripts then call the API at the visor's domain.
+- `.mcp.json` and `.codex/config.toml`: Logfire's MCP server (EU region), declared for Claude Code and for Codex. It is how you see production ("Seeing production" below).
 - `.agents/skills/`: skills for agents (`.claude/skills` links here). The project's own procedures
-  (`change-the-api`, `ship-a-change`, `write-an-issue`, `take-the-next-issue`) are directories; `fastapi`, `typer`,
+  (`change-the-api`, `ship-a-change`, `write-an-issue`, `take-the-next-issue`,
+  `look-at-production`) are directories; `fastapi`, `typer`,
   `building-pydantic-ai-agents`, `logfire-evals`, `logfire-gateway` and
   `logfire-instrumentation` are links to the skills those libraries ship in `backend/.venv`, so they
   follow the installed version (`make setup` creates their targets, `make check` checks them). Never
@@ -47,7 +49,7 @@ code, and the multi-step ones print a summary of what passed and failed.
 
 | Command | What it does |
 | --- | --- |
-| `make doctor` | Checks uv, Node and Docker; says how to fix what is missing. |
+| `make doctor` | Checks uv, Node and Docker (or, without Docker, a PostgreSQL on the project's port); says how to fix what is missing. |
 | `make setup` | Installs dependencies, starts PostgreSQL, migrates and generates the API schema and types. Safe to repeat. |
 | `make github-setup` | Creates the labels and the pinned queue issue of "How the work flows" on GitHub. Needs `gh` signed in; changes nothing that exists. Not part of `make setup`. |
 | `make dev` | Runs the API on :8000 and the visor on :5173 with reload. |
@@ -110,6 +112,26 @@ they started, they are the user.
 - **Leave what the next session needs.** A lesson that cost time goes into this file or a skill
   in the same pull request: what the next session could not find out alone, not a diary.
 
+## Cloud sessions
+
+A session can run in a cloud container instead of on the owner's computer (Claude Code from
+claude.ai/code, or another tool's cloud environment). `scripts/cloud-setup.sh` prepares it and
+prints one line with the result: the `SessionStart` hook in `.claude/settings.json` runs it in a
+Claude Code cloud session, and another tool's environment runs `bash scripts/cloud-setup.sh
+--force` as its set-up step. What changes for you there:
+
+- If that line says "NOT fully ready", fix it first (it names the log) and include the fix to
+  `scripts/cloud-setup.sh` in your pull request: the next session should not hit it again.
+- Docker may not be running. PostgreSQL then already answers on port 5434 and `make` uses it;
+  it is the image's version, an older major than production's, which is fine for the tests.
+- The browser tests use the image's Chrome (`E2E_CHROME_PATH`): Playwright cannot download its own.
+- `gh pr …` and `gh issue …` are refused (the session's GitHub access does not include the API
+  they use). The REST API through `gh api` does the same: `ship-a-change`, "In a cloud session",
+  has the form of each command.
+- Nothing else changes: `make check` must pass, "How the work flows" applies as it is (merge on
+  green, "Ask first", "When to stop"), and the session has no credentials other than GitHub's
+  and, if the owner gave it one, a read-only Logfire key for the MCP server.
+
 ## Issues
 
 Work is described in GitHub issues written for agents: the session that takes one has seen none
@@ -165,11 +187,18 @@ its level, stop and say so on the issue instead of pushing through.
   as described in `ship-a-change`. This holds only while `main` requires those checks (README, "Deploy"): the
   `ship-a-change` skill looks before marking and, on an unprotected `main`, waits for the CI itself.
 - **Merging is deploying.** A push to `main` deploys the API (Render waits for the CI) and the visor (Vercel). Nothing is deployed by hand.
+- **Seeing production.** Logfire is your window into production: the API sends a trace of every
+  request and the visor the errors of the browser, and you query them through Logfire's MCP server
+  with the `look-at-production` skill. Look before you theorize about a failure, and again after
+  the fix. Reading only, and nothing from the traces goes into the repository, a pull request or
+  an issue.
 - **Check production after merging.** A task that touches `backend/` ends when production runs the
-  new commit without errors: `cd backend && uv run my-project obs status --commit <merge commit> --wait 15`
-  (exit 0: deployed, no errors; 1: errors since the deploy; 2: not deployed in time; 3: no read
-  token, then say so and check by hand). Investigate any error before calling the task done. Do not
-  poll production with `curl` meanwhile.
+  new commit without errors: ask Logfire (`look-at-production`, its first question). Without the
+  MCP server, `cd backend && uv run my-project obs status --commit <merge commit> --wait 15` answers
+  the same from a machine with the read token (exit 0: deployed, no errors; 1: errors since the
+  deploy; 2: not deployed in time; 3: no read token). With neither, say that production was not
+  checked. Investigate any error before calling the task done. Do not poll production with `curl`
+  meanwhile.
 - **Tests.** Every new rule or route gets a pytest test; every visible behaviour of the visor a
   Playwright test (mocking `/api`); plain logic a unit test next to it. Before finishing a
   backend change, `make coverage` lists the lines of the files you touched that no test runs: cover

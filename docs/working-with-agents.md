@@ -37,9 +37,9 @@ the `take-the-next-issue` skill as the whole prompt:
 - **A cloud or background session per issue, started by hand.** Start one on this repository
   with the prompt "use the take-the-next-issue skill" (or "take issue 12"). It needs the
   repository, GitHub access that can read issues and open and merge pull requests, and an
-  environment where `make setup` and `make check` pass, which includes Docker for the local
-  PostgreSQL. Where `make check` cannot run, tell the session to open the pull request and stop
-  instead of merging: merging deploys.
+  environment where `make setup` and `make check` pass: [Cloud sessions](#cloud-sessions) says how
+  one prepares itself. Where `make check` cannot run, tell the session to open the pull request
+  and stop instead of merging: merging deploys.
 - **A scheduled session.** Your agent's scheduler, or a timer on a machine of yours that starts
   the agent without a terminal, runs the same prompt every few hours, with the levels that
   session may take ("take the next approved issue of level light or standard"). It takes one
@@ -51,6 +51,32 @@ apart. To stop it, turn the schedule off; or take `approved` off the issues, sin
 finds nothing approved ends without doing anything; `parked` holds back a single issue. Give
 these sessions GitHub access only: no cloud or database credentials. What needs them is on the
 "Ask first" list of `AGENTS.md`, and a session that reaches it stops and writes to you on the issue.
+
+## Cloud sessions
+
+An agent can work on this repository from a session that runs in the cloud instead of on your
+computer, so you can start a task from a phone and come back to a pull request. In Claude Code
+(claude.ai/code) the repository prepares such a session by itself: `.claude/settings.json` has a
+`SessionStart` hook that runs `scripts/cloud-setup.sh`, which does nothing on your computer.
+
+| On your computer | In a cloud session |
+| --- | --- |
+| PostgreSQL 18 in Docker (`docker-compose.yml`) | With no Docker running, the image's own PostgreSQL, started on the same port (5434) with the same user. An older major version: fine for the tests, and production keeps its own. |
+| Playwright downloads its Chromium | The Chrome the image ships (`E2E_CHROME_PATH`): Playwright's download hosts are outside the default network allowlist. |
+| Your npm | npm is updated to 11, which `frontend/.npmrc` needs. |
+| `make setup` by hand | The script runs it and prints one line with the result; the agent fixes what it reports before the task. |
+| `gh pr` and `gh issue` | The REST API through `gh api`: the session's GitHub access refuses the other one (`ship-a-change` has the calls). |
+
+Once: connect GitHub to the cloud environment with access to this repository. The default
+environment is enough (limited network access, package managers allowed). Never put a database
+connection string or a deploy token in the environment: a session does not need them, and any
+command it runs could read them. Another tool's cloud environment can run the same script as
+its set-up step: `bash scripts/cloud-setup.sh --force`.
+
+To let cloud sessions see production, give the environment a read-only Logfire API key (the
+Logfire step of the deploy instructions says which) as a **network secret**, not as a variable:
+type Bearer, header `Authorization`, allowed host `logfire-eu.pydantic.dev`. The cloud's proxy adds it
+to the requests for that host after they leave the session, so the key itself is never inside it.
 
 ## Skills for coding agents
 

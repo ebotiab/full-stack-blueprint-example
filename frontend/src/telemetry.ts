@@ -3,6 +3,10 @@
 // token (VITE_LOGFIRE_TOKEN) and the URL of the project's region (VITE_LOGFIRE_BASE_URL,
 // https://logfire-eu.pydantic.dev or https://logfire-us.pydantic.dev). Without a token nothing is
 // loaded or sent, so development and tests never report anything.
+//
+// Errors only, on purpose: a trace is sent when something in it failed, so healthy browser traffic
+// never shows up in Logfire. To see it too (requests, clicks, page loads, Web Vitals), remove the
+// `profile` and `autoInstrumentations` lines below.
 // Options follow @pydantic/logfire-browser 0.35 (beta): re-read its docs when upgrading.
 
 const token = import.meta.env.VITE_LOGFIRE_TOKEN as string | undefined
