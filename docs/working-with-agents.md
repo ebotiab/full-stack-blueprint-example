@@ -80,8 +80,13 @@ to the requests for that host after they leave the session, so the key itself is
 
 ## Skills for coding agents
 
-`.agents/skills/` (also `.claude/skills/`) gives agents the project's own procedures and links to
-the skills that FastAPI, Typer, Pydantic AI and Logfire ship in their packages, so the guidance matches the
+Codex and Claude Code find the same instructions and skills in this project. Codex reads
+`AGENTS.md` and `.agents/skills/`; Claude Code reads `CLAUDE.md`, which imports `AGENTS.md`, and
+`.claude/skills/`, a link to `.agents/skills/`. Open the project's folder in the Codex app, or run
+`codex` or `claude` in it. `make check` fails if one of those files or the link goes missing.
+
+`.agents/skills/` gives agents the project's own procedures and links to the skills that FastAPI,
+Typer, Pydantic AI and Logfire ship in their packages, so the guidance matches the
 installed versions. More skills that fit this project live in other repositories; add the ones you
 want with [`npx skills`](https://github.com/vercel-labs/skills) (it needs Node), which records the
 commit of each in `skills-lock.json` (commit it). `--min-release-age=7` runs a release of the tool

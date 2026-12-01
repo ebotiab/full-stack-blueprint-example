@@ -29,7 +29,7 @@ BACKEND_STEPS := \
 	"Python types (pyright)::cd backend && uv run pyright" \
 	"OpenAPI schema up to date (backend/openapi.json)::$(MAKE) openapi-check" \
 	"Python tests (pytest + PostgreSQL)::cd backend && MY_PROJECT_TEST_DATABASE_URL='$(TEST_DATABASE_URL)' uv run pytest" \
-	"Library skills resolve (.agents/skills)::bash scripts/check-skills.sh" \
+	"Agent instructions and skills (AGENTS.md, .agents/skills)::bash scripts/check-skills.sh" \
 	"Docs build (zensical)::$(MAKE) docs-build"
 
 FRONTEND_STEPS := \
@@ -55,8 +55,7 @@ setup: ## Install dependencies, start PostgreSQL, migrate and generate the API s
 		"Python dependencies (uv sync)::cd backend && uv sync" \
 		"Visor dependencies (npm)::cd frontend && if [ -f package-lock.json ]; then npm ci; else npm install; fi" \
 		"Playwright browser (Chromium)::cd frontend && if [ -n \"$${E2E_CHROME_PATH:-}\" ]; then echo \"Using the Chrome at $${E2E_CHROME_PATH:-}\"; else npx playwright install chromium; fi" \
-		"PostgreSQL::$(MAKE) db-up" \
-		"Migrations::cd backend && uv run my-project migrate" \
+		"PostgreSQL and migrations::$(MAKE) migrate" \
 		"API schema and types::$(MAKE) types"
 
 github-setup: ## Create the agent workflow's labels and pinned queue issue on GitHub (needs gh; safe to repeat)
