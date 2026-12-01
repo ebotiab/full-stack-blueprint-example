@@ -5,6 +5,10 @@
 # (a line `@AGENTS.md`), and .claude/skills, a link to .agents/skills. If one of these goes
 # missing, one agent works without what the other knows.
 #
+# Codex reads AGENTS.md up to a number of bytes, `project_doc_max_bytes` (32768 unless
+# .codex/config.toml sets it, as a generated project's does), and cuts the rest without stopping.
+# Claude Code reads all of it. So the file must fit, or Codex works without its last sections.
+#
 # A generated project (it has .copier-answers.yml) keeps its own instructions inside AGENTS.md,
 # between the lines `<!-- project:start -->` and `<!-- project:end -->`, so that both agents read
 # them and `copier update`, which rewrites the template's text around them, never conflicts there.
@@ -31,6 +35,26 @@ fi
 if [ ${#missing[@]} -gt 0 ]; then
   echo "Codex and Claude Code would not find the same instructions and skills:"
   printf '  %s\n' "${missing[@]}"
+  exit 1
+fi
+
+# The key is a top-level one: it only counts before the file's first [table].
+limit=""
+if [ -f .codex/config.toml ]; then
+  limit=$(sed -n -e '/^[[:space:]]*\[/q' \
+    -e 's/^[[:space:]]*project_doc_max_bytes[[:space:]]*=[[:space:]]*\([0-9_]*\).*/\1/p' \
+    .codex/config.toml | tr -d _ | tail -n 1)
+fi
+limit=${limit:-32768}
+size=$(($(wc -c <AGENTS.md)))
+if [ "$size" -gt "$limit" ]; then
+  cat <<EOF
+AGENTS.md is $size bytes and Codex reads only the first $limit: it would work without the end
+of the file, which Claude Code reads. The number is \`project_doc_max_bytes\` in
+.codex/config.toml (32768 when the file does not set it before its first [table]). Move a
+procedure from AGENTS.md into a skill under .agents/skills/, which an agent reads when the task
+needs it, or raise \`project_doc_max_bytes\` above the size of the file.
+EOF
   exit 1
 fi
 

@@ -85,6 +85,11 @@ Codex and Claude Code find the same instructions and skills in this project. Cod
 `.claude/skills/`, a link to `.agents/skills/`. Open the project's folder in the Codex app, or run
 `codex` or `claude` in it. `make check` fails if one of those files or the link goes missing.
 
+Codex reads the first 32 KiB of `AGENTS.md` unless a setting says otherwise, and cuts a longer
+file there. `.codex/config.toml` raises that to 64 KiB (`project_doc_max_bytes`), and `make check`
+fails if `AGENTS.md` grows past it. Codex applies that file only in a project you trust: say yes
+when it asks.
+
 `.agents/skills/` gives agents the project's own procedures and links to the skills that FastAPI,
 Typer, Pydantic AI and Logfire ship in their packages, so the guidance matches the
 installed versions. More skills that fit this project live in other repositories; add the ones you

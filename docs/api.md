@@ -3,7 +3,7 @@
 ## Reference
 
 The API describes itself. While `make dev` runs, the interactive reference is at
-http://127.0.0.1:8000/docs: every route, its parameters and its responses, with a button to try
+http://localhost:8000/docs: every route, its parameters and its responses, with a button to try
 each one. In production it is at `/docs` of the API's address.
 
 ## The contract
@@ -22,7 +22,7 @@ reference never falls behind.
 ## Check that it is up
 
 ```bash
-curl http://127.0.0.1:8000/api/healthz
+curl http://localhost:8000/api/healthz
 ```
 
 <!-- Describe here the resources of the API and how they relate, with examples of typical calls. -->
