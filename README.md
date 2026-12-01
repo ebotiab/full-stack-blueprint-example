@@ -43,10 +43,10 @@ You need [uv](https://docs.astral.sh/uv/), [Node 26](https://nodejs.org) and [Do
 ```bash
 make doctor   # checks the tools and says how to fix what is missing
 make setup    # installs everything, starts PostgreSQL on :5434, migrates
-make dev      # API on http://127.0.0.1:8000/api, visor on http://localhost:5173
+make dev      # API on http://localhost:8000/api, visor on http://localhost:5173
 ```
 
-The API documentation is at http://127.0.0.1:8000/docs while `make dev` runs. Nothing needs
+The API documentation is at http://localhost:8000/docs while `make dev` runs. Nothing needs
 credentials locally: Logfire sends nothing without a token, and the database is the local container. The
 agent (`POST /api/agent`) answers 503 until you put a model key in `backend/.env` (`ANTHROPIC_API_KEY`
 for the default model, `MY_PROJECT_AI_MODEL` to change it).

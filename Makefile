@@ -101,8 +101,10 @@ coverage: ## Which backend lines no test runs (pytest-cov): a report to read, no
 e2e: ## Run the Playwright browser tests (they answer /api themselves)
 	@cd frontend && npx playwright test
 
+# ruff's fixes come first: one that removes code (an unused import) can leave lines to format.
+# The formatter runs even when lint errors remain that need a hand, and `make fmt` then fails.
 fmt: ## Format and auto-fix: ruff and oxfmt
-	@cd backend && uv run ruff format . && uv run ruff check --fix .
+	@cd backend && status=0 && { uv run ruff check --fix . || status=$$?; } && uv run ruff format . && exit $$status
 	@cd frontend && npm run --silent fmt
 
 types: ## Regenerate backend/openapi.json and the visor's API types after changing the API

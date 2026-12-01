@@ -45,7 +45,7 @@ and an update rewrites what the template improved ("Template updates").
   Its `routes` rule adds `x-origin-secret` (Vercel variable ORIGIN_SECRET) to every proxied request;
   with `MY_PROJECT_ORIGIN_SECRET` set to the same value, the API answers 403 to /api requests that skip
   Vercel (`api/main.py`, `only_through_vercel`). Scripts then call the API at the visor's domain.
-- `.mcp.json` and `.codex/config.toml`: Logfire's MCP server (EU region), declared for Claude Code and for Codex. It is how you see production ("Seeing production" below).
+- `.mcp.json` and `.codex/config.toml`: Logfire's MCP server (EU region), declared for Claude Code and for Codex. It is how you see production ("Seeing production" below). `.codex/config.toml` also sets how much of this file Codex reads (`project_doc_max_bytes`, 64 KiB); `make check` fails if the file grows past it.
 - `.agents/skills/`: skills for agents (`.claude/skills` links here). The project's own procedures
   (`change-the-api`, `ship-a-change`, `write-an-issue`, `take-the-next-issue`,
   `look-at-production`) are directories; `fastapi`, `typer`,

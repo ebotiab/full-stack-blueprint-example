@@ -21,8 +21,8 @@ make dev      # runs the project with reload
 | What | Where |
 | --- | --- |
 | The visor | http://localhost:5173 |
-| The API | http://127.0.0.1:8000/api |
-| Interactive API reference | http://127.0.0.1:8000/docs |
+| The API | http://localhost:8000/api |
+| Interactive API reference | http://localhost:8000/docs |
 
 Nothing needs credentials locally.
 
