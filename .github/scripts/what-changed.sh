@@ -8,10 +8,11 @@
 #   git diff --name-only --no-renames HEAD^1 HEAD | .github/scripts/what-changed.sh
 #
 # Why each rule:
-# - The root's .md files, .vscode/ and .claude/ are not part of any check.
+# - AGENTS.md, CLAUDE.md, the .claude/skills link and .agents/ (the project's skills and the links
+#   to the library skills in backend/.venv) are what agents read: `make check-backend` checks
+#   them (scripts/check-skills.sh).
+# - The root's other .md files, .vscode/ and the rest of .claude/ are not part of any check.
 # - docs/ and zensical.toml are the documentation site, which `make check-backend` builds.
-# - .agents/ holds the links to the library skills in backend/.venv, which `make check-backend`
-#   checks (scripts/check-skills.sh).
 # - backend/openapi.json is the contract: the backend checks it matches the code and the visor
 #   checks its generated types match it, so it runs both.
 # If you add a check that reads a file from the other half, add a rule here.
@@ -25,9 +26,9 @@ while IFS= read -r path; do
   [ -z "$path" ] && continue
   files=$((files + 1))
   case "$path" in
+    AGENTS.md | CLAUDE.md | .claude/skills | .agents/*) backend=true ;;
     .vscode/* | .claude/*) ;;
     docs/* | zensical.toml) backend=true ;;
-    .agents/*) backend=true ;;
     backend/openapi.json) backend=true; frontend=true ;;
     backend/*) backend=true ;;
     frontend/*) frontend=true ;;

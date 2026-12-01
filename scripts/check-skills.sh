@@ -1,14 +1,35 @@
 #!/usr/bin/env bash
-# Check that every skill in .agents/skills/ resolves to a skill (`make check`).
+# Check that Codex and Claude Code find the same instructions and skills (`make check`).
 #
-# The libraries the project uses ship agent skills inside their packages; .agents/skills/ links
-# to them in backend/.venv, so an agent reads the guidance of the installed version. A link stops
-# resolving when the package moves or drops its skill, or when the Python version in the path
-# changes. The project's own skills are plain directories: each needs a SKILL.md whose `name` is
-# the directory's name, which is how agents find a skill.
+# Codex reads AGENTS.md and .agents/skills/. Claude Code reads CLAUDE.md, which imports AGENTS.md
+# (a line `@AGENTS.md`), and .claude/skills, a link to .agents/skills. If one of these goes
+# missing, one agent works without what the other knows.
+#
+# The project's own skills are plain directories: each needs a SKILL.md whose `name` is the
+# directory's name, which is how agents find a skill. The libraries the project uses ship agent
+# skills inside their packages; .agents/skills/ links to them in backend/.venv, so an agent reads
+# the guidance of the installed version. A link stops resolving when the package moves or drops
+# its skill, or when the Python version in the path changes.
+#
+# With no argument it checks this project. The template repository checks its own root with it:
+#   bash template/scripts/check-skills.sh .
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "${1:-$(dirname "$0")/..}"
+
+missing=()
+[ -s AGENTS.md ] || missing+=("AGENTS.md is missing or empty: it is every agent's instructions.")
+grep -qxF '@AGENTS.md' CLAUDE.md 2>/dev/null \
+  || missing+=("CLAUDE.md does not import AGENTS.md: it needs a line that is exactly @AGENTS.md.")
+if [ ! -L .claude/skills ] || [ ! .claude/skills -ef .agents/skills ]; then
+  missing+=(".claude/skills is not a link to .agents/skills: ln -sfn ../.agents/skills .claude/skills")
+fi
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "Codex and Claude Code would not find the same instructions and skills:"
+  printf '  %s\n' "${missing[@]}"
+  exit 1
+fi
+
 own=()
 for dir in .agents/skills/*/; do
   dir=${dir%/}
