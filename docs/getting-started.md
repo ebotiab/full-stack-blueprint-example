@@ -20,7 +20,7 @@ make dev      # runs the project with reload
 
 | What | Where |
 | --- | --- |
-| The visor | http://127.0.0.1:5173 |
+| The visor | http://localhost:5173 |
 | The API | http://127.0.0.1:8000/api |
 | Interactive API reference | http://127.0.0.1:8000/docs |
 

@@ -4,6 +4,7 @@ import { api, type Message } from './api/client'
 import { formatDate } from './lib/format'
 import { publicDemo } from './demo'
 import { DemoChat } from './DemoChat'
+import { text } from './text'
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; messages: Message[] }
 
@@ -34,8 +35,8 @@ export function App() {
           The chat can read this fictional data. Other visitor actions remain read-only.
         </p>
       )}
-      {state.status === 'loading' && <p>Loading…</p>}
-      {state.status === 'error' && <p role="alert">The API is not responding. Try again later.</p>}
+      {state.status === 'loading' && <p>{text.loading}</p>}
+      {state.status === 'error' && <p role="alert">{text.unavailable}</p>}
       {state.status === 'ready' && (
         <ul aria-label="Messages">
           {state.messages.map((message) => (

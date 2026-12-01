@@ -18,6 +18,13 @@ request", "Conventions"). This is the order.
 4. **Commit and push.** Follow `AGENTS.md`, "Commit style": `commit_style=gitmoji`,
    one Unicode emoji, a space and an English imperative summary
    (for example, `🐛 Reject expired sessions`). Include lockfiles when dependencies changed.
+   Before the first push from a clone whose `git config --local user.email` is empty, to a public
+   repository (`gh repo view --json visibility --jq .visibility` says `PUBLIC`): a push publishes
+   the author email of every commit for good. If `git config user.email` is not the account's
+   noreply address, `gh api user --jq '"\(.id)+\(.login)@users.noreply.github.com"'`, ask the
+   owner which to publish, set it with `git config user.email <address>` (this clone only, never
+   `--global`) and re-author the branch's commits that carry the other one:
+   `git rebase --exec 'git commit --amend --no-edit --reset-author' origin/main`.
 5. **Pull request.** `gh pr create`. The title uses the same commit style and summarizes the
    whole change. The description has these sections, in this order:
    - What changes and why, in a few lines, with `Closes #N` when the task is an issue (`Part of

@@ -5,6 +5,7 @@ from typing import Any
 import asyncpg
 from pydantic import BaseModel
 
+from ..db.pool import fetch_one
 from . import passwords
 
 
@@ -38,7 +39,8 @@ async def create_user(
     passwords.check_new(password)
     password_hash = await passwords.hash_password(password)
     try:
-        row = await conn.fetchrow(
+        row = await fetch_one(
+            conn,
             """
             INSERT INTO users (email, password_hash, is_admin) VALUES ($1, $2, $3)
             RETURNING id, email, is_admin

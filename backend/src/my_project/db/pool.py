@@ -70,6 +70,30 @@ class Database:
             self._pool = None
 
 
+async def fetch_one(conn: asyncpg.Connection, query: str, *args: object) -> asyncpg.Record:
+    """The row of a query that always returns one: `INSERT … RETURNING`, an aggregate.
+
+    `conn.fetchrow` is typed `Record | None` because a query may find nothing: keep it where
+    nothing is an answer (a 404). This one raises `LookupError` instead, so the row is never None.
+    """
+    row = await conn.fetchrow(query, *args)
+    if row is None:
+        raise LookupError(f"The query returned no row: {query}")
+    return row
+
+
+async def fetch_value[T](conn: asyncpg.Connection, kind: type[T], query: str, *args: object) -> T:
+    """The first column of `fetch_one`'s row, checked to be a `kind`: `INSERT … RETURNING id`.
+
+    `conn.fetchval` is typed `Any` and returns None for no row or a NULL; this one raises
+    `LookupError` for no row and `TypeError` for a value of another type (NULL included).
+    """
+    value = (await fetch_one(conn, query, *args))[0]
+    if not isinstance(value, kind):
+        raise TypeError(f"Expected {kind.__name__}, got {type(value).__name__}: {query}")
+    return value
+
+
 @asynccontextmanager
 async def connect(dsn: str) -> AsyncGenerator[asyncpg.Connection]:
     """A single connection, for the CLI and tests."""

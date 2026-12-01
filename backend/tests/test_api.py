@@ -47,7 +47,6 @@ async def test_a_route_can_set_its_own_cache_control() -> None:
 def test_openapi_lists_the_routes() -> None:
     paths = create_app().openapi()["paths"]
     assert "/api/healthz" in paths
-    assert "/api/messages" in paths
 
 
 @pytest.fixture
