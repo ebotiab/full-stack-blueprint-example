@@ -15,7 +15,7 @@ answers and is only changed by `copier update` (see "Template updates").
   - `src/my_project/auth/`: sign-in. Accounts, sessions and API keys in PostgreSQL (`0002_auth.sql`), the `CurrentUser`/`AdminUser` dependencies (`deps.py`) and `/api/auth/*` (`routes.py`). The package docstring lists its invariants.
   - `src/my_project/settings.py`: configuration from environment variables prefixed `MY_PROJECT_`; defaults work locally.
   - `src/my_project/agent/`: an LLM agent built with Pydantic AI. The agent, its tools and the limits of one run in `assistant.py`; the model from `MY_PROJECT_AI_MODEL` in `model.py`; `POST /api/agent` in `routes.py`.
-  - `src/my_project/observability.py`: Logfire set-up and the deployed commit. `obs.py`: production status from traces.
+  - `src/my_project/observability.py`: Logfire set-up and the deployed commit. `obs.py`: production status from traces, and production's address (`PRODUCTION_URL`).
   - `src/my_project/cli.py`: the `my-project` command (`migrate`, `users`, `api-keys`, `openapi`, `obs status`).
   - `openapi.json`: the API contract, generated (`make types`). Committed.
   - `tests/`: pytest; the integration tests use a real PostgreSQL database.
@@ -196,9 +196,12 @@ its level, stop and say so on the issue instead of pushing through.
   new commit without errors: ask Logfire (`look-at-production`, its first question). Without the
   MCP server, `cd backend && uv run my-project obs status --commit <merge commit> --wait 15` answers
   the same from a machine with the read token (exit 0: deployed, no errors; 1: errors since the
-  deploy; 2: not deployed in time; 3: no read token). With neither, say that production was not
-  checked. Investigate any error before calling the task done. Do not poll production with `curl`
-  meanwhile.
+  deploy; 2: the commit did not show up in time, and the message says where to look; 3: no read
+  token). With neither, say that production was not checked. Investigate any error before
+  calling the task done. Do not poll production with `curl` meanwhile: one request to
+  `/api/healthz` is right only when Logfire shows nothing from the new commit (a deployment
+  nobody has called yet sends no trace; `look-at-production`, first question), and `obs status`
+  makes it itself.
 - **Tests.** Every new rule or route gets a pytest test; every visible behaviour of the visor a
   Playwright test (mocking `/api`); plain logic a unit test next to it. Before finishing a
   backend change, `make coverage` lists the lines of the files you touched that no test runs: cover

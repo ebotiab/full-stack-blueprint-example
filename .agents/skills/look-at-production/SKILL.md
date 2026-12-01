@@ -35,16 +35,28 @@ The questions worth asking, in the order that usually pays:
 1. **Is the new commit live, and clean?** The latest `service_version` of `my-project-api`, when it
    was first seen, and the errors since then. A deploy takes a few minutes: if the version is
    still the old one, ask again after a minute or two, for up to fifteen, in the background.
-2. **What is failing?** Records with an exception or a 5xx status in the last hours, grouped by
+   Logfire only knows a version that has sent a trace, and a deployment nobody has called yet
+   has sent none: when the commit does not show up, request production's `/api/healthz` once
+   (the address is `PRODUCTION_URL` in `backend/src/my_project/obs.py`). Its `commit` says whether
+   the deploy arrived, and the request starts the new version, which records "api started": ask
+   Logfire again a moment later. If it answers the old commit, the deploy has not arrived.
+2. **What is failing?** Records at error level or with a 5xx status in the last hours, grouped by
    route and exception type; then one whole trace of the worst group.
 3. **What is slow?** The slowest routes by duration and, inside one trace, which SQL took the time.
 4. **What did the browser see?** The visor's error records around the time the owner mentions.
 5. **Did the fix work?** The query of question 2 again after the deploy, compared with before.
 
+An error is what failed in the service: `level >= 'error'` (an unhandled exception) or
+`http_response_status_code >= 500`. A 4xx is the API answering as designed (a 401 until someone
+signs in, a 404, a 422): Logfire keeps its `HTTPException` as a warning, so `is_exception` and
+`issue_list` show it too. Do not count it as an error or chase it after a deploy.
+
 If the server's tools are missing or answer 401, this session has no access to Logfire (README,
 "Deploy", says how the owner gives it). Say so and do not guess. From a machine with the read
-token, `cd backend && uv run my-project obs status --commit <sha> --wait 15` answers question 1: exit
-0 means deployed and no errors, 1 errors since the deploy, 2 not deployed in time, 3 no token.
+token, `cd backend && uv run my-project obs status --commit <sha> --wait 15` answers question 1, and
+asks `/api/healthz` itself while it waits: exit 0 means deployed and no errors, 1 errors since
+the deploy, 2 the commit did not show up in time (its message says what production answered and
+where to look), 3 no token.
 
 ## Rules
 

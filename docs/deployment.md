@@ -82,6 +82,9 @@ and the queue issue of [Handing work to agents](working-with-agents.md).
 **After a deploy.** Ask your agent whether the commit is live and without errors: it looks in
 Logfire (the `look-at-production` skill). From your terminal,
 `cd backend && uv run my-project obs status --commit <sha> --wait 15` says when the commit is live and
-lists any error since.
+lists any error since. While it waits it asks production's own `/api/healthz`, because a
+deployment that nobody has called yet has sent no trace. It reads the address from
+`PRODUCTION_URL` in `backend/src/my_project/obs.py`, generated as `https://full-stack-blueprint-example-api.onrender.com`: once the API
+is deployed, write the real address there if it is another one.
 
 <!-- Add here the production addresses and what to look at when something fails. -->

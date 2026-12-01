@@ -50,10 +50,13 @@ request", "Conventions"). This is the order.
    (a PR number suffix is fine). Report a mismatch; never rewrite published history to fix style. If the visor changed, open the production URL and look at the change.
 8. **Production.** If `backend/` changed, the task ends when production runs the merge commit
    without errors. Ask Logfire through its MCP server: the `look-at-production` skill, first
-   question. Investigate any error it shows before finishing; if the commit does not arrive,
-   look at the platform's deploy log. Without the MCP server, from a machine with the read token:
+   question. Investigate any error it shows before finishing. If the commit does not show up,
+   production may only have had no visitor yet: that question says how one request to
+   `/api/healthz` settles it. Look at the platform's deploy log when production still answers
+   with the old commit. Without the MCP server, from a machine with the read token:
    `cd backend && uv run my-project obs status --commit <merge commit sha> --wait 15` (exit 0:
-   deployed, no errors; 1: errors since the deploy; 2: not deployed in time; 3: no read token).
+   deployed, no errors; 1: errors since the deploy; 2: the commit did not show up in time, and
+   the message says what production answered and where to look; 3: no read token).
    With neither, say that production was not checked.
 
 ## In a cloud session
