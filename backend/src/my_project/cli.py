@@ -181,11 +181,15 @@ def obs_status(
         str | None, typer.Option(help="Wait until this commit is the deployed version.")
     ] = None,
     wait: Annotated[float, typer.Option(help="Minutes to wait for --commit.")] = 15.0,
+    url: Annotated[
+        str | None, typer.Option(help="Production's address, instead of obs.py's PRODUCTION_URL.")
+    ] = None,
 ) -> None:
     """Which commit is deployed and which errors happened since it arrived.
 
-    Exit codes: 0 deployed and no errors, 1 errors since the deploy, 2 the commit did not show up
-    in time, 3 no read token.
+    While it waits for --commit it asks production's /api/healthz, which starts a deployment that
+    nobody has called yet. Exit codes: 0 deployed and no errors, 1 errors since the deploy, 2 the
+    commit did not show up in time (the message says what production answered), 3 no read token.
     """
     from logfire.query_client import LogfireQueryClient
 
@@ -202,13 +206,23 @@ def obs_status(
         def fetch() -> obs.Status:
             return obs.fetch_status(client, environment)
 
+        problem = ""
         if commit is None:
-            status, seen = fetch(), True
+            status = fetch()
         else:
-            status, seen = obs.wait_for_commit(fetch, commit, minutes=wait, sleep=time.sleep)
+            address = obs.PRODUCTION_URL if url is None else url
+            status, seen, live = obs.wait_for_commit(
+                fetch,
+                commit,
+                minutes=wait,
+                sleep=time.sleep,
+                health=(lambda: obs.ask_health(address)) if address else None,
+            )
+            if not seen:
+                problem = obs.not_seen(commit, wait, address, live)
     typer.echo(status.summary())
-    if not seen:
-        typer.echo(f"Commit {commit} is not the deployed version after {wait:g} minutes.", err=True)
+    if problem:
+        typer.echo(problem, err=True)
         raise typer.Exit(2)
     if status.errors:
         raise typer.Exit(1)
