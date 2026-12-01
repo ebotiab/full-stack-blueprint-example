@@ -8,6 +8,8 @@ const apiTarget = process.env.API_PROXY ?? `http://127.0.0.1:${process.env.API_P
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    // No `host`: Vite listens on `localhost`, the address it prints and the README names. On macOS
+    // that is IPv6 only, so http://127.0.0.1:5173 is refused there; open http://localhost:5173.
     port: Number(process.env.WEB_PORT ?? 5173),
     proxy: { '/api': { target: apiTarget, changeOrigin: true } },
   },

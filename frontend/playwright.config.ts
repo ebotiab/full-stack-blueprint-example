@@ -3,8 +3,10 @@ import { createServer, type AddressInfo } from 'node:net'
 
 import { defineConfig, devices } from '@playwright/test'
 
-// End-to-end tests of the visor. They start Vite and answer /api themselves (page.route), so they
-// need neither the API nor the database.
+import { LOCALE } from './src/text.ts'
+
+// End-to-end tests of the visor. They start Vite and answer /api themselves (mockApi in
+// e2e/api.ts), so they need neither the API nor the database.
 
 // A port nothing listens on: the system gives one to a server on port 0, closed right away.
 async function freePort(): Promise<number> {
@@ -33,6 +35,10 @@ export default defineConfig({
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
     baseURL,
+    // The visor's language (src/text.ts) and one time zone on every machine, so that dates and
+    // numbers render alike.
+    locale: LOCALE,
+    timezoneId: 'UTC',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     // Where Playwright cannot download its own browser (a cloud coding session), E2E_CHROME_PATH

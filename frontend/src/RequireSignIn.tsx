@@ -1,21 +1,19 @@
 // The visor's sign-in gate. It asks /api/auth/me who is signed in and shows the form until someone
 // is. The session is an HttpOnly cookie that the browser sends with every /api request by itself:
-// no token ever reaches this code, so a script injected into the page cannot steal it.
+// no token ever reaches this code, so a script injected into the page cannot steal it. Below it,
+// useSignedIn() (src/signedIn.ts) gives any component the user and signOut.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 
 import { api } from './api/client'
-import type { components } from './api/schema'
 import { demoCredentials, publicDemo } from './demo'
-
-type User = components['schemas']['User']
+import { SignedInContext, useSignedIn, type User } from './signedIn'
+import { text } from './text'
 
 type State =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'signed-out' }
   | { status: 'signed-in'; user: User }
-
-const UNAVAILABLE = 'The API is not responding. Try again later.'
 
 export function RequireSignIn({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -45,16 +43,12 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
   }
 
   if (state.status === 'signed-in') {
+    const signedIn = { user: state.user, signOut }
     return (
-      <>
-        <header>
-          Signed in as {state.user.email}
-          <button type="button" onClick={signOut}>
-            Sign out
-          </button>
-        </header>
+      <SignedInContext value={signedIn}>
+        <Account />
         {children}
-      </>
+      </SignedInContext>
     )
   }
   return (
@@ -62,12 +56,14 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
       <h1>{document.title}</h1>
       {state.status === 'loading' && (
         <p>
-          {publicDemo ? 'Connecting… The free API may take about a minute to wake up.' : 'Loading…'}
+          {publicDemo
+            ? 'Connecting… The free API may take about a minute to wake up.'
+            : text.loading}
         </p>
       )}
       {state.status === 'error' && (
         <>
-          <p role="alert">{UNAVAILABLE}</p>
+          <p role="alert">{text.unavailable}</p>
           <button type="button" onClick={() => window.location.reload()}>
             Retry connection
           </button>
@@ -80,10 +76,23 @@ export function RequireSignIn({ children }: { children: ReactNode }) {
   )
 }
 
+// Who is signed in and the way out, above every screen. It reads them as any component can.
+function Account() {
+  const { user, signOut } = useSignedIn()
+  return (
+    <header>
+      {text.signedInAs(user.email)}
+      <button type="button" onClick={signOut}>
+        {text.signOut}
+      </button>
+    </header>
+  )
+}
+
 // What the form says for each refusal of POST /api/auth/login.
 const PROBLEMS: Record<number, string> = {
-  401: 'Wrong email or password.',
-  429: 'Too many attempts. Try again in a minute.',
+  401: text.wrongPassword,
+  429: text.tooManyAttempts,
 }
 
 function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void }) {
@@ -105,16 +114,16 @@ function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void }) {
       .then(({ data, response }) => {
         setBusy(false)
         if (data) onSignedIn(data)
-        else setProblem(PROBLEMS[response.status] ?? UNAVAILABLE)
+        else setProblem(PROBLEMS[response.status] ?? text.unavailable)
       })
       .catch(() => {
         setBusy(false)
-        setProblem(UNAVAILABLE)
+        setProblem(text.unavailable)
       })
   }
 
   return (
-    <form aria-label="Sign in" onSubmit={submit}>
+    <form aria-label={text.signIn} onSubmit={submit}>
       {publicDemo && (
         <section className="grid gap-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
           <h2 className="font-semibold">Explore the live example</h2>
@@ -130,7 +139,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void }) {
         </section>
       )}
       <label>
-        Email
+        {text.email}
         <input
           type="email"
           autoComplete="username"
@@ -140,7 +149,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void }) {
         />
       </label>
       <label>
-        Password
+        {text.password}
         <input
           type="password"
           autoComplete="current-password"
@@ -151,7 +160,7 @@ function SignInForm({ onSignedIn }: { onSignedIn: (user: User) => void }) {
       </label>
       {problem && <p role="alert">{problem}</p>}
       <button type="submit" disabled={busy}>
-        Sign in
+        {text.signIn}
       </button>
     </form>
   )

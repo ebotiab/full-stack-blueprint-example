@@ -268,10 +268,16 @@ async def test_too_many_attempts_are_refused_for_a_while(
     assert response.headers["retry-after"] == "60"
 
 
-async def test_messages_need_a_signed_in_user(http: httpx.AsyncClient, user: users.User) -> None:
-    assert (await http.get("/api/messages")).status_code == 401
+async def test_a_route_that_takes_the_user_needs_a_signed_in_user(
+    app: FastAPI, http: httpx.AsyncClient, user: users.User
+) -> None:
+    @app.get("/api/test/mine")
+    async def mine(caller: CurrentUser) -> dict[str, str]:
+        return {"email": caller.email}
+
+    assert (await http.get("/api/test/mine")).status_code == 401
     await login(http)
-    assert (await http.get("/api/messages")).status_code == 200
+    assert (await http.get("/api/test/mine")).json() == {"email": EMAIL}
 
 
 async def test_admin_routes_refuse_other_users(

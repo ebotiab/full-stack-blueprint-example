@@ -1,5 +1,12 @@
 # My Project
 
+A FastAPI API with a React visor.
+
+<!-- The lines between project:start and project:end are this project's own: introduce it here.
+The template never changes them, so `copier update` cannot conflict there ("Template updates"). -->
+
+<!-- project:start -->
+
 ## Live demo
 
 **[Open the live demo](https://full-stack-blueprint-example.vercel.app)** ·
@@ -20,7 +27,7 @@ Each visitor session gets five attempts. Everyone shares 20 per UTC day and 100 
 including failed runs. The chat remembers the previous exchange for 30 minutes. Signing out
 ends your session. Visitor conversations are never published automatically.
 
-A FastAPI API with a React visor.
+<!-- project:end -->
 
 - **API**: FastAPI on Python 3.14, PostgreSQL through asyncpg with plain SQL migrations, traces in Logfire.
 - **Visor**: Vite + React + TypeScript + Tailwind CSS 4, calling the API through a client typed from its OpenAPI schema.
@@ -36,7 +43,7 @@ You need [uv](https://docs.astral.sh/uv/), [Node 26](https://nodejs.org) and [Do
 ```bash
 make doctor   # checks the tools and says how to fix what is missing
 make setup    # installs everything, starts PostgreSQL on :5434, migrates
-make dev      # API on http://127.0.0.1:8000/api, visor on http://127.0.0.1:5173
+make dev      # API on http://127.0.0.1:8000/api, visor on http://localhost:5173
 ```
 
 The API documentation is at http://127.0.0.1:8000/docs while `make dev` runs. Nothing needs

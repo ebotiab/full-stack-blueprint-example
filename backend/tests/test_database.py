@@ -1,4 +1,4 @@
-"""Integration tests against PostgreSQL: the migration runner and a route that reads the database."""
+"""Integration tests against PostgreSQL: the migration runner, the query helpers, the pool."""
 
 import asyncio
 from pathlib import Path
@@ -9,15 +9,18 @@ import httpx
 import pytest
 from asgi_lifespan import LifespanManager
 
+from my_project.api.deps import ConnectionDep
 from my_project.api.main import create_app
-from my_project.auth.deps import current_user
-from my_project.auth.users import User
 from my_project.db.migrate import (
     MigrationError,
     list_migrations,
     migrate,
 )
-from my_project.db.pool import connect
+from my_project.db.pool import (
+    connect,
+    fetch_one,
+    fetch_value,
+)
 
 from .conftest import reset_test_schema
 
@@ -56,6 +59,19 @@ async def test_a_changed_migration_is_rejected(db_conn: asyncpg.Connection, tmp_
         await migrate(db_conn, tmp_path)
 
 
+async def test_fetch_one_returns_the_row_or_raises(db_conn: asyncpg.Connection) -> None:
+    row = await fetch_one(db_conn, "SELECT 1 AS one, $1::text AS text", "a")
+    assert dict(row) == {"one": 1, "text": "a"}
+    with pytest.raises(LookupError, match="no row"):
+        await fetch_one(db_conn, "SELECT 1 WHERE false")
+
+
+async def test_fetch_value_checks_the_type(db_conn: asyncpg.Connection) -> None:
+    assert await fetch_value(db_conn, int, "SELECT $1::int + 1", 41) == 42
+    with pytest.raises(TypeError, match="Expected int, got NoneType"):
+        await fetch_value(db_conn, int, "SELECT NULL::int")
+
+
 async def test_switching_sign_in_preserves_existing_accounts(
     db_conn: asyncpg.Connection, tmp_path: Path
 ) -> None:
@@ -91,15 +107,16 @@ async def test_switching_sign_in_preserves_existing_accounts(
 
 
 @pytest.mark.usefixtures("app_settings")
-async def test_messages_come_from_the_database() -> None:
+async def test_a_route_gets_a_connection_from_the_pool() -> None:
     app = create_app()
-    # A stand-in for the signed-in user: tests/test_auth.py covers signing in.
-    app.dependency_overrides[current_user] = lambda: User(id=1, email="a@b.example", is_admin=False)
+
+    @app.get("/api/test/database")
+    async def database(conn: ConnectionDep) -> dict[str, int]:
+        return {"answer": await fetch_value(conn, int, "SELECT 41 + 1")}
+
     async with (
         LifespanManager(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as http,
     ):
-        response = await http.get("/api/messages")
-    assert response.status_code == 200
-    assert [m["text"] for m in response.json()][-1] == "Hello from PostgreSQL"
-    assert len(response.json()) == 4
+        response = await http.get("/api/test/database")
+    assert response.json() == {"answer": 42}

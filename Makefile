@@ -22,6 +22,10 @@ LOCAL_POSTGRES := postgresql://my_project:my_project@localhost:5434
 TEST_DATABASE_URL ?= $(LOCAL_POSTGRES)/$(DB_NAME)-test
 STEPS := bash scripts/steps.sh
 
+# In both halves: a pull request that only touches one half runs only that half in the CI.
+SHARED_STEPS := \
+	"File names unique ignoring case::bash scripts/check-file-names.sh"
+
 BACKEND_STEPS := \
 	"Python format (ruff format)::cd backend && uv run ruff format --check ." \
 	"Python lint (ruff check)::cd backend && uv run ruff check ." \
@@ -44,7 +48,12 @@ FRONTEND_STEPS := \
 .PHONY: help doctor setup github-setup dev check check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down docs docs-build
 
 help: ## List the tasks
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-15s %s\n", $$1, $$2}'
+	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-15s %s\n", $$1, $$2}'
+
+# This project's own targets, variables and extra check steps live in project.mk: the template
+# creates that file once and never changes it, so nothing added there conflicts with `copier
+# update`. This file is the template's: an update rewrites the lines it improves.
+-include project.mk
 
 doctor: ## Check the tools (uv, Node, Docker) and say how to fix what is missing
 	@bash scripts/doctor.sh
@@ -70,14 +79,14 @@ dev: ## Run the API (:$(API_PORT)) and the visor (:$(WEB_PORT)) with reload; Ctr
 
 check: ## Everything the CI checks: format, lint, types, API contract, tests, docs, build, Playwright
 	@$(MAKE) db-up
-	@$(STEPS) $(BACKEND_STEPS) $(FRONTEND_STEPS)
+	@$(STEPS) $(SHARED_STEPS) $(BACKEND_STEPS) $(FRONTEND_STEPS)
 
 check-backend: ## The backend half of `make check`
 	@$(if $(CI),true,$(MAKE) db-up)
-	@$(STEPS) $(BACKEND_STEPS)
+	@$(STEPS) $(SHARED_STEPS) $(BACKEND_STEPS)
 
 check-frontend: ## The visor half of `make check`
-	@$(STEPS) $(FRONTEND_STEPS)
+	@$(STEPS) $(SHARED_STEPS) $(FRONTEND_STEPS)
 
 test: ## Run the tests: pytest against PostgreSQL and Vitest (Playwright: make e2e)
 	@$(if $(CI),true,$(MAKE) db-up)

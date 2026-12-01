@@ -7,6 +7,17 @@ Cursor and others read it directly). People start with the [README](README.md). 
 generated from the Copier template `full-stack-blueprint`; `.copier-answers.yml` records the
 answers and is only changed by `copier update` (see "Template updates").
 
+## This project
+
+What is specific to this project goes between the two markers below: what it is for, its own
+layout, commands and conventions, and the lessons one session leaves for the next. Where that
+text and the rest of this file disagree, it wins. The template never changes the lines between
+the markers, so `copier update` cannot conflict there; the rest of the file is the template's,
+and an update rewrites what the template improved ("Template updates").
+
+<!-- project:start -->
+<!-- project:end -->
+
 ## Where things are
 
 - `backend/`: the API. Python 3.14 (`.python-version`) with uv, FastAPI, asyncpg (no ORM), pydantic-settings, Typer, Logfire.
@@ -21,10 +32,11 @@ answers and is only changed by `copier update` (see "Template updates").
   - `tests/`: pytest; the integration tests use a real PostgreSQL database.
 - `frontend/`: the visor. Vite, React, TypeScript, Tailwind CSS 4 (Vite plugin, theme in `src/index.css`), oxlint (with type-aware rules), oxfmt, Vitest, Playwright.
   - `src/api/client.ts`: the typed API client (`openapi-fetch`). `src/api/schema.d.ts` is generated from `backend/openapi.json`: never edit it.
-  - `src/RequireSignIn.tsx`: the sign-in form, shown until `/api/auth/me` answers with a user; then `App`. The session cookie is HttpOnly: the visor never sees a token and never stores one.
-  - `src/**/*.test.ts`: unit tests (Vitest). `e2e/`: browser tests (Playwright); they answer `/api` themselves with `page.route`.
+  - `src/text.ts`: what the visor says (the sign-in forms' strings, loading and error messages) and `LOCALE`, which formats dates (`interface_language`: `en`). A new user-facing string goes there, and the browser tests find elements by it (`text.signIn`), never by a copy of the words.
+  - `src/RequireSignIn.tsx`: the sign-in form, shown until `/api/auth/me` answers with a user; then `App`. The session cookie is HttpOnly: the visor never sees a token and never stores one. Any component below it gets the user and a sign-out from `useSignedIn()` (`src/signedIn.ts`).
+  - `src/**/*.test.ts`: unit tests (Vitest). `e2e/`: browser tests (Playwright). Every spec imports `test`, `expect` and `mockApi` from `./api.ts`, with the extension (`tsc -b` rejects `./api`). `mockApi(page, { 'GET /api/things': { json: [...] } })` answers `/api` itself, one line per route, and `api.sent('POST /api/things')` returns what the visor sent. Answering a request yourself with `page.route`, match on the URL's path (`(url) => url.pathname.startsWith('/api/')`): a `**/api/**` glob also catches Vite's `/src/api/…` modules, the page never loads, and that `test` fails saying so.
 - `docs/`: the documentation site for the people who use the project, in Markdown, built by Zensical. `zensical.toml`: its title, menu (`nav`) and theme. `.github/workflows/docs.yml` publishes it to GitHub Pages from `main`.
-- `Makefile`: one target per task (below). `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `db-name.sh`, `github-setup.sh`) and `cloud-setup.sh`, which prepares a cloud session; `.claude/settings.json` holds the `SessionStart` hook that runs it, and it does nothing on a laptop.
+- `Makefile`: one target per task (below); `project.mk`, which it includes, holds the targets and check steps the project adds. `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `check-skills.sh`, `check-file-names.sh`, `db-name.sh`, `github-setup.sh`) and `cloud-setup.sh`, which prepares a cloud session; `.claude/settings.json` holds the `SessionStart` hook that runs it, and it does nothing on a laptop.
 - `docker-compose.yml`: the local PostgreSQL 18 on port 5434, one Compose project (`my-project`) shared by every checkout of the repository.
 - `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Its `ty preview` job is informational: it never fails. `.github/dependabot.yml`: weekly grouped dependency updates. `.github/ISSUE_TEMPLATE/task.yml`: the issue form, with the sections of "Issues" below.
 - `render.yaml`: the Render Blueprint of the API. `backend/Dockerfile`: its image.
@@ -45,7 +57,8 @@ answers and is only changed by `copier update` (see "Template updates").
 ## Commands
 
 Run everything from the repository root. No target asks for input; each ends with a reliable exit
-code, and the multi-step ones print a summary of what passed and failed.
+code, and the multi-step ones print a summary of what passed and failed. A target the project
+adds goes in `project.mk`, never in the `Makefile`; `make help` lists those too.
 
 | Command | What it does |
 | --- | --- |
@@ -109,8 +122,9 @@ they started, they are the user.
   request.
 - **Show the owner.** The pull request ends with "How to see it": the screen and the steps, in a
   few lines. `ship-a-change` lists the sections of the description.
-- **Leave what the next session needs.** A lesson that cost time goes into this file or a skill
-  in the same pull request: what the next session could not find out alone, not a diary.
+- **Leave what the next session needs.** A lesson that cost time goes into "This project" at the
+  top of this file, or into a skill of the project's own, in the same pull request: what the next
+  session could not find out alone, not a diary.
 
 ## Cloud sessions
 
@@ -159,7 +173,7 @@ just explored the code, which is the cheapest moment to judge it.
 
 The table names tiers, not models: model names age within months and each tool (Claude Code,
 Codex…) has its own. Issues and labels only ever carry the level; if the project wants the
-current model names written down, this table is the one place for them.
+current model names written down, "This project" is the one place for them.
 
 The exit is the same at every level, `make check` and the `ship-a-change` skill: the checks, the
 typed contract and the skills carry much of the judgement, which is what makes a lighter model
@@ -213,11 +227,18 @@ its level, stop and say so on the issue instead of pushing through.
   never redeclared. Add a library only when the visor needs it, in its own pull request: a router
   (React Router) once there are several pages with their own URLs, TanStack Query once several
   components share or refresh the same data, a form library once forms need more validation than
-  the browser's. Style components with Tailwind utility classes in `className`; `src/index.css` only holds
-  the theme and the base look of plain elements. For ready components, shadcn/ui (its CLI) in its own pull request.
+  the browser's. The template generates the first two, with one cache policy and their tests, as
+  the answer `visor=app`: `copier update --defaults --data visor=app` brings them cleanly while the
+  project still has the example screen; after that, add them by hand.
+  Style components with Tailwind utility classes in `className`; `src/index.css` only holds
+  the theme and the base look of plain elements. A native `<dialog>` needs the class `m-auto`:
+  Tailwind's reset removes the margin that centres it. For ready components, shadcn/ui (its CLI) in its own pull request.
 - **SQL, no ORM.** Queries are plain SQL run with asyncpg, with `$1` parameters (never string
   formatting: ruff's `S608` rejects it), next to the code that uses them; rows become Pydantic models right there. Write the
   SQL yourself and do not add an ORM or a query builder: explicit SQL is easier to review and test.
+  A query that always returns a row (`INSERT … RETURNING`, an aggregate) uses `fetch_one` or
+  `fetch_value` from `db/pool.py`, typed and never None; `conn.fetchrow` and `conn.fetchval` are
+  for a row that may not exist (None becomes a 404).
 - **Migrations.** A schema change is a new file `backend/src/my_project/db/migrations/NNNN_short_name.sql`
   (next number). Never edit an applied migration: the runner stores checksums and refuses changed files.
   The runner is idempotent and takes a PostgreSQL advisory lock, so concurrent starts are safe.
@@ -277,6 +298,9 @@ its level, stop and say so on the issue instead of pushing through.
 - **No repeated work.** Read what the task needs, not every file. Run long commands (`make check`,
   Playwright) once at the end, in the background if your tool allows it, and do not spend turns
   saying they are still running.
+- **File names.** Never give two files in one directory names that differ only in case, or in case
+  and extension (`DayLine.tsx` next to `dayline.ts`): macOS and Windows treat them as one name and
+  an import reaches the wrong file. `make check` rejects them (`scripts/check-file-names.sh`).
 - **Generated files.** `backend/openapi.json`, `frontend/src/api/schema.d.ts` and the lockfiles are generated:
   regenerate them, never edit them by hand.
 - **Dependencies.** uv and npm only install releases that are at least 7 days old, and Dependabot
@@ -332,6 +356,15 @@ The one-time manual steps (accounts, secrets, variables) are in the README, "Dep
 or change cloud services without the user's explicit go-ahead.
 
 ## Template updates
+
+The template owns the files it generated: an update rewrites the lines the template improved and
+keeps the project's changes around them, and it conflicts only where both changed the same lines.
+Three places are the project's alone and never conflict: the lines between `<!-- project:start -->`
+and `<!-- project:end -->` in this file and in `README.md`, and `project.mk`. Every file the
+project adds is its own too (routes, migrations, tests, screens, skills, pages in `docs/`). So write the
+project's instructions, introduction and make targets in those places, and leave the template's
+text in `AGENTS.md`, `README.md`, the `Makefile`, `scripts/`, `.github/` and the skills it ships as
+it is: a project that rewrites them resolves a conflict at each update that touches them.
 
 The project can take later improvements of its template: with a clean worktree, run
 `copier update --defaults` (add `--vcs-ref=HEAD` for the template's latest commit), resolve any

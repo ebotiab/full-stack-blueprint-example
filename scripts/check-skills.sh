@@ -5,6 +5,10 @@
 # (a line `@AGENTS.md`), and .claude/skills, a link to .agents/skills. If one of these goes
 # missing, one agent works without what the other knows.
 #
+# A generated project (it has .copier-answers.yml) keeps its own instructions inside AGENTS.md,
+# between the lines `<!-- project:start -->` and `<!-- project:end -->`, so that both agents read
+# them and `copier update`, which rewrites the template's text around them, never conflicts there.
+#
 # The project's own skills are plain directories: each needs a SKILL.md whose `name` is the
 # directory's name, which is how agents find a skill. The libraries the project uses ship agent
 # skills inside their packages; .agents/skills/ links to them in backend/.venv, so an agent reads
@@ -28,6 +32,20 @@ if [ ${#missing[@]} -gt 0 ]; then
   echo "Codex and Claude Code would not find the same instructions and skills:"
   printf '  %s\n' "${missing[@]}"
   exit 1
+fi
+
+if [ -f .copier-answers.yml ]; then
+  start=$(grep -nxF '<!-- project:start -->' AGENTS.md | cut -d: -f1 || true)
+  end=$(grep -nxF '<!-- project:end -->' AGENTS.md | cut -d: -f1 || true)
+  if ! [[ $start =~ ^[0-9]+$ && $end =~ ^[0-9]+$ ]] || [ "$start" -ge "$end" ]; then
+    cat <<'EOF'
+AGENTS.md needs its project section: one line that is exactly <!-- project:start -->, then the
+project's own instructions, then one line that is exactly <!-- project:end -->. The template never
+changes the lines between them, so `copier update` does not conflict there. Put the two lines
+back under the heading "## This project", around the project's own text.
+EOF
+    exit 1
+  fi
 fi
 
 own=()
