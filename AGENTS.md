@@ -38,7 +38,7 @@ and an update rewrites what the template improved ("Template updates").
 - `docs/`: the documentation site for the people who use the project, in Markdown, built by Zensical. `zensical.toml`: its title, menu (`nav`) and theme. `.github/workflows/docs.yml` publishes it to GitHub Pages from `main`.
 - `Makefile`: one target per task (below); `project.mk`, which it includes, holds the targets and check steps the project adds. `scripts/`: what the Makefile runs (`doctor.sh`, `steps.sh`, `check-skills.sh`, `check-file-names.sh`, `db-name.sh`, `github-setup.sh`) and `cloud-setup.sh`, which prepares a cloud session; `.claude/settings.json` holds the `SessionStart` hook that runs it, and it does nothing on a laptop.
 - `docker-compose.yml`: the local PostgreSQL 18 on port 5434, one Compose project (`my-project`) shared by every checkout of the repository.
-- `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Its `ty preview` job is informational: it never fails. `.github/dependabot.yml`: weekly grouped dependency updates. `.github/ISSUE_TEMPLATE/task.yml`: the issue form, with the sections of "Issues" below.
+- `.github/workflows/ci.yml`: the CI; `.github/scripts/what-changed.sh` decides which half a pull request can affect. `make check` audits the workflows with zizmor: keep `persist-credentials: false` on checkouts and pinned actions. Pyright gates the Backend job. The separate `ty (informational)` job annotates the pull request with editor diagnostics. `.github/dependabot.yml`: weekly grouped dependency updates. `.github/ISSUE_TEMPLATE/task.yml`: the issue form, with the sections of "Issues" below.
 - `render.yaml`: the Render Blueprint of the API. `backend/Dockerfile`: its image.
 - `frontend/vercel.json`: the visor on Vercel; it proxies `/api` to the API, so there is no CORS.
   `x-vercel-enable-rewrite-caching: 0` keeps Vercel's CDN from caching what the proxy returns.
@@ -52,7 +52,7 @@ and an update rewrites what the template improved ("Template updates").
   `building-pydantic-ai-agents`, `logfire-evals`, `logfire-gateway` and
   `logfire-instrumentation` are links to the skills those libraries ship in `backend/.venv`, so they
   follow the installed version (`make setup` creates their targets, `make check` checks them). Never
-  edit a linked skill. `.vscode/`: editor settings that match the checks.
+  edit a linked skill. `.vscode/`: ty uses the locked `backend/.venv` for Python language services. Ruff formats on save.
 
 ## Commands
 
@@ -283,7 +283,7 @@ its level, stop and say so on the issue instead of pushing through.
   but Logfire traces the requests here (`observability.py`);
   it suggests SQLModel, but queries here are plain SQL with asyncpg ("SQL, no ORM");
   it presents FastAPI Cloud as the way to deploy, but this project deploys to Render ("Deploy");
-  it recommends ty, but the type checker here is pyright;
+  ty provides editor diagnostics and Pyright is required by CI;
   `logfire-instrumentation` suggests `logfire run` and its own `configure()`, but Logfire is
   configured once in `observability.py` (add `instrument_*()` calls there). Skip its first and last
   steps, signing in (`whoami`, `auth`, `projects`) and checking that data reached Logfire: work on

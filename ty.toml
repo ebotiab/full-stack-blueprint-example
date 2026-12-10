@@ -1,0 +1,7 @@
+# VS Code opens the repository root. The CLI also discovers this file from backend/.
+[environment]
+python = "./backend/.venv"
+python-version = "3.14"
+
+[src]
+include = ["backend/src", "backend/tests"]
