@@ -5,7 +5,7 @@ Each admitted chat exports at most 48 application spans; each budgeted startup o
 Gateway telemetry is separate and must also be capped in its project settings.
 """
 
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from typing import Any
@@ -17,7 +17,7 @@ _allowance: ContextVar[list[int] | None] = ContextVar("demo_trace_allowance", de
 
 
 @contextmanager
-def trace_allowance(spans: int = 48) -> Iterator[None]:
+def trace_allowance(spans: int = 48) -> Generator[None]:
     # A new root: never correlate a visitor-supplied trace ID or baggage.
     parent = context.attach(context.Context())
     token = _allowance.set([spans])

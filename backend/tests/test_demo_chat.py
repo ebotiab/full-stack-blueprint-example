@@ -290,6 +290,9 @@ def test_telemetry_requires_admission_and_has_a_hard_span_cap() -> None:
 
     assert sample() == Decision.DROP
     with trace_allowance(2):
+        # A failed nested operation must give the outer scope its remaining budget back.
+        with pytest.raises(ValueError, match="nested failure"), trace_allowance(0):
+            raise ValueError("nested failure")
         assert sample() == Decision.RECORD_AND_SAMPLE
         assert sample() == Decision.RECORD_AND_SAMPLE
         assert sample() == Decision.DROP
