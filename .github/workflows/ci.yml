@@ -99,11 +99,9 @@ jobs:
       - name: make check-backend
         run: make check-backend
 
-  # ty (Astral) replaces pyright as the template's type checker at its 1.0 (copier.yml,
-  # type_checker). Until then it runs here for information only: this job always passes, is not a
-  # required check, and writes what ty finds to its summary, so the switch holds no surprises.
-  ty-preview:
-    name: ty preview (informational)
+  # Pyright gates Backend. Show the editor's diagnostics as annotations on the pull request.
+  ty:
+    name: ty (informational)
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
@@ -117,20 +115,10 @@ jobs:
           python-version: "3.14"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      - name: ty check (never fails the job)
-        working-directory: backend
-        run: |
-          if uv run --locked --with ty ty check --output-format concise > "$RUNNER_TEMP/ty.txt" 2>&1; then
-            echo "ty: no diagnostics." >> "$GITHUB_STEP_SUMMARY"
-          else
-            {
-              echo "### ty found diagnostics (informational)"
-              echo '```'
-              head -n 200 "$RUNNER_TEMP/ty.txt"
-              echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::ty found diagnostics (informational, not required): see the job summary."
-          fi
+      - name: Annotate ty diagnostics with the locked backend tool
+        # Run at the repository root so annotation paths match the diff. --exit-zero applies
+        # to diagnostics. A stale lockfile or an invalid configuration still fails the job.
+        run: uv run --project backend --locked ty check --output-format github --exit-zero
 
   frontend-checks:
     name: Frontend · format, lint, types, contract, tests, build, Playwright

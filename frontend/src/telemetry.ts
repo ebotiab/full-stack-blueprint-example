@@ -7,7 +7,7 @@
 // Errors only, on purpose: a trace is sent when something in it failed, so healthy browser traffic
 // never shows up in Logfire. To see it too (requests, clicks, page loads, Web Vitals), remove the
 // `profile` and `autoInstrumentations` lines below.
-// Options follow @pydantic/logfire-browser 0.35 (beta): re-read its docs when upgrading.
+// Options follow @pydantic/logfire-browser 0.41 (beta): re-read its docs when upgrading.
 
 const token = import.meta.env.VITE_LOGFIRE_TOKEN as string | undefined
 const baseUrl = import.meta.env.VITE_LOGFIRE_BASE_URL as string | undefined
