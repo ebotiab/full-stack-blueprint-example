@@ -15,6 +15,7 @@ from my_project.db.migrate import (
     MigrationError,
     list_migrations,
     migrate,
+    migration_dsn,
 )
 from my_project.db.pool import (
     connect,
@@ -23,6 +24,41 @@ from my_project.db.pool import (
 )
 
 from .conftest import reset_test_schema
+
+
+@pytest.mark.parametrize(
+    "host",
+    [
+        "ep-abc-pooler.eu.aws.neon.tech",
+        "aws-0-eu.pooler.supabase.com:6543",
+        "db.x.supabase.co:6543",
+    ],
+)
+def test_migrations_reject_known_transaction_poolers(host: str) -> None:
+    with pytest.raises(MigrationError, match="session-mode") as error:
+        migration_dsn(f"postgresql://user:example@{host}/db")
+    assert "example" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    "host", ["ep-abc.eu.aws.neon.tech", "aws-0-eu.pooler.supabase.com:5432", "localhost:6543"]
+)
+def test_migrations_preserve_direct_or_session_connections(host: str) -> None:
+    url = f"postgresql://{host}/db?sslmode=require"
+    assert migration_dsn(url) == url
+
+
+def test_migrations_reject_conflicting_numbers(tmp_path: Path) -> None:
+    (tmp_path / "0002_first.sql").touch()
+    (tmp_path / "0002_second.sql").touch()
+    with pytest.raises(MigrationError, match="Duplicate migration number 0002"):
+        list_migrations(tmp_path)
+
+
+def test_migrations_reject_ambiguous_names(tmp_path: Path) -> None:
+    (tmp_path / "10_change.sql").touch()
+    with pytest.raises(MigrationError, match="NNNN_name"):
+        list_migrations(tmp_path)
 
 
 async def test_reset_requires_the_database_marker() -> None:
@@ -55,8 +91,10 @@ async def test_a_changed_migration_is_rejected(db_conn: asyncpg.Connection, tmp_
     migration.write_text("CREATE TABLE example (id int);", encoding="utf-8")
     assert await migrate(db_conn, tmp_path) == ["0001_example"]
     migration.write_text("CREATE TABLE example (id bigint);", encoding="utf-8")
+    (tmp_path / "0000_pending.sql").write_text("CREATE TABLE pending (id int);")
     with pytest.raises(MigrationError, match="0001_example"):
         await migrate(db_conn, tmp_path)
+    assert await db_conn.fetchval("SELECT to_regclass('pending')") is None
 
 
 async def test_fetch_one_returns_the_row_or_raises(db_conn: asyncpg.Connection) -> None:

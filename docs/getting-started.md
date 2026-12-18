@@ -61,6 +61,9 @@ When updating a project with existing worktrees, `make db-up` moves its own gene
 `backend/.env` to the new database name and reports the previous name. Existing databases keep
 their data. To carry development data forward, dump the previous database and restore it into
 the new development database before running `make setup`. Custom connection URLs are preserved.
+`make setup`, `make migrate` and `make dev` explicitly use the local database of this checkout,
+even when the shell or `backend/.env` points elsewhere. The standalone CLI still honors configured
+URLs. Check the target before using it, especially before running migrations.
 
 ## Check it
 

@@ -10,7 +10,7 @@ flowchart LR
     api -.-> logfire["Logfire<br/>traces and errors"]
 ```
 
-- **API** (`backend/`): FastAPI on Python 3.14. Every route is under `/api`.
+- **API** (`backend/`): FastAPI on Python 3.15. Every route is under `/api`.
 - **Database**: PostgreSQL, queried with plain SQL through asyncpg. A schema change is a
   numbered SQL file in `backend/src/my_project/db/migrations/`.
 - **Visor** (`frontend/`): the browser app. It calls the API through a client whose types are

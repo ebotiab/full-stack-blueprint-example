@@ -18,6 +18,8 @@ ifeq ($(strip $(DB_NAME)),)
 $(error Could not determine this checkout's database name)
 endif
 LOCAL_POSTGRES := postgresql://my_project:my_project@localhost:5434
+# Never let a shell or .env left over from an admin task redirect local writes.
+LOCAL_ENV := MY_PROJECT_DATABASE_URL=$(LOCAL_POSTGRES)/$(DB_NAME)
 # pytest's throwaway database (emptied by the tests). The CI sets its own.
 TEST_DATABASE_URL ?= $(LOCAL_POSTGRES)/$(DB_NAME)-test
 STEPS := bash scripts/steps.sh
@@ -26,11 +28,14 @@ STEPS := bash scripts/steps.sh
 SHARED_STEPS := \
 	"File names unique ignoring case::bash scripts/check-file-names.sh"
 
-BACKEND_STEPS := \
+PYTHON_STEPS := \
 	"Python format (ruff format)::cd backend && uv run ruff format --check ." \
 	"Python lint (ruff check)::cd backend && uv run ruff check ." \
+	"Python types (pyright)::cd backend && uv run pyright"
+
+BACKEND_STEPS := \
+	$(PYTHON_STEPS) \
 	"Workflows (zizmor)::cd backend && uv run zizmor --offline --no-progress ../.github" \
-	"Python types (pyright)::cd backend && uv run pyright" \
 	"OpenAPI schema up to date (backend/openapi.json)::$(MAKE) openapi-check" \
 	"Python tests (pytest + PostgreSQL)::cd backend && MY_PROJECT_TEST_DATABASE_URL='$(TEST_DATABASE_URL)' uv run pytest" \
 	"Agent instructions and skills (AGENTS.md, .agents/skills)::bash scripts/check-skills.sh" \
@@ -45,7 +50,7 @@ FRONTEND_STEPS := \
 	"Visor build (vite build)::cd frontend && npx vite build" \
 	"Visor browser tests (Playwright)::cd frontend && npx playwright test"
 
-.PHONY: help doctor setup github-setup dev check check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down docs docs-build
+.PHONY: help context doctor setup bootstrap github-setup dev check check-python check-backend check-frontend e2e schema-check test coverage fmt types openapi-check migrate db-up db-down docs docs-build
 
 help: ## List the tasks
 	@grep -hE '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-15s %s\n", $$1, $$2}'
@@ -55,27 +60,46 @@ help: ## List the tasks
 # update`. This file is the template's: an update rewrites the lines it improves.
 -include project.mk
 
+context: ## Show the checkout, Python package and working changes without network access
+	@printf '%s\n' 'backend/src/my_project · Python 3.15 · pyright · frontend/'
+	@printf 'Local database: %s\n' '$(DB_NAME)'
+	@git status --short --branch
+	@git log -1 --format='HEAD %H' 2>/dev/null || echo 'No commit yet'
+	@printf '%s\n' 'Start with AGENTS.md. For handoffs see .agents/skills/continue-work/SKILL.md.'
+
 doctor: ## Check the tools (uv, Node, Docker) and say how to fix what is missing
 	@bash scripts/doctor.sh
 
-setup: ## Install dependencies, start PostgreSQL, migrate and generate the API schema and types
+setup: bootstrap ## Prepare the project and generate the API schema and types
+	@$(MAKE) types
+
+bootstrap: ## Prepare dependencies and the local database without overwriting the API contract
 	@bash scripts/doctor.sh
 	@$(STEPS) \
 		"Python dependencies (uv sync)::cd backend && uv sync" \
 		"Visor dependencies (npm)::cd frontend && if [ -f package-lock.json ]; then npm ci; else npm install; fi" \
 		"Playwright browser (Chromium)::cd frontend && if [ -n \"$${E2E_CHROME_PATH:-}\" ]; then echo \"Using the Chrome at $${E2E_CHROME_PATH:-}\"; else npx playwright install chromium; fi" \
-		"PostgreSQL and migrations::$(MAKE) migrate" \
-		"API schema and types::$(MAKE) types"
+		"PostgreSQL and migrations::$(MAKE) migrate"
 
 github-setup: ## Create the agent workflow's labels and pinned queue issue on GitHub (needs gh; safe to repeat)
 	@bash scripts/github-setup.sh
 
 dev: ## Run the API (:$(API_PORT)) and the visor (:$(WEB_PORT)) with reload; Ctrl-C stops both
 	@$(MAKE) migrate
-	@trap 'kill 0' EXIT INT TERM; \
-		(cd backend && uv run uvicorn my_project.api.main:app --reload --port $(API_PORT)) & \
-		(cd frontend && API_PORT=$(API_PORT) npm run dev -- --port $(WEB_PORT) --strictPort) & \
-		wait
+	# Give each server its own process group. Never signal the agent or other sessions.
+	@set -m; \
+		(cd backend && $(LOCAL_ENV) exec uv run uvicorn my_project.api.main:app --reload --port $(API_PORT)) & api=$$!; \
+		(cd frontend && API_PORT=$(API_PORT) exec npm run dev -- --port $(WEB_PORT) --strictPort) & web=$$!; \
+		trap 'kill -- "-$$api" "-$$web" 2>/dev/null || true' EXIT; \
+		trap 'exit 130' INT; trap 'exit 143' TERM; \
+		if help wait | grep -q -- '-n'; then wait -n; else wait; fi
+
+# Verification must not silently resolve new versions or repair a stale lockfile.
+check check-python check-backend openapi-check test coverage: export UV_LOCKED := 1
+
+check-python: ## Fast Python feedback without Docker or Node. Run make check before delivery.
+	@$(STEPS) $(PYTHON_STEPS) \
+		"Python tests (database tests skipped)::cd backend && env -u MY_PROJECT_TEST_DATABASE_URL uv run pytest -q"
 
 check: ## Everything the CI checks: format, lint, types, API contract, tests, docs, build, Playwright
 	@$(MAKE) db-up
@@ -121,7 +145,7 @@ schema-check: ## Fail if frontend/src/api/schema.d.ts does not match backend/ope
 
 migrate: ## Apply pending SQL migrations to the local database
 	@$(MAKE) db-up
-	@cd backend && uv run my-project migrate
+	@cd backend && $(LOCAL_ENV) uv run my-project migrate
 
 db-up: ## Start the local PostgreSQL (docker compose; without Docker, the one already on its port) and create this checkout's databases
 	@bash scripts/db-up.sh "$(DB_NAME)" "$(LOCAL_POSTGRES)"

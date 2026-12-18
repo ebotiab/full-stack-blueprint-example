@@ -1,8 +1,24 @@
 # Handing work to agents
 
-Every agent session starts from zero, so the agreement with all of them is written down:
-`AGENTS.md` ("How the work flows", "Issues") says how work is chosen, what an agent decides alone
-and records for you, the short list of things it asks first, and when it stops. Your side of it:
+Give the agent the outcome, a way to verify it and limits on what it may change. A direct task
+can stay local. For example, “Add a test for a malformed request, run `make check-python` and
+then `make check`. Leave a local diff.” A request to publish a PR does not authorize merging.
+Give release permission explicitly in the task or as a scoped project rule.
+
+## Persistent work and handoffs
+
+Use `make context` in the checkout to identify the branch, commit and changed paths. The
+`continue-work` skill has a checkpoint format for Codex, Claude Code Projects and other tools.
+Write one checkpoint per task with the goal, remaining budget, owner, tested commit, evidence,
+open blockers and next action. Keep it with the issue, PR or handoff. A local note is visible
+to other machines only after you share it. A coordinator can run independent tasks in parallel
+in separate checkouts. Give shared files such as the API contract and migrations one writer.
+
+Short project rules belong in `AGENTS.md` between the project markers. Keep lasting decisions
+in `notes/` as ordinary Markdown in Git. You can open that folder as an Obsidian vault.
+The agents only need the files. Never store transcripts, traces, secrets or customer data there.
+
+## Optional GitHub queue
 
 1. **Have the work written as issues.** Ask an agent ("write an issue for …"): it uses the
    `write-an-issue` skill. Each issue states its level, which says how much model it needs, and
@@ -30,27 +46,11 @@ GitHub's page: the "Task" form asks for the same sections the agents write.
 
 ## Running the queue while you are away
 
-The template ships no orchestrator and no always-on service: in a one-person project your
-attention is the limit, not the number of agents. Two ways to keep the queue moving, both with
-the `take-the-next-issue` skill as the whole prompt:
-
-- **A cloud or background session per issue, started by hand.** Start one on this repository
-  with the prompt "use the take-the-next-issue skill" (or "take issue 12"). It needs the
-  repository, GitHub access that can read issues and open and merge pull requests, and an
-  environment where `make setup` and `make check` pass: [Cloud sessions](#cloud-sessions) says how
-  one prepares itself. Where `make check` cannot run, tell the session to open the pull request
-  and stop instead of merging: merging deploys.
-- **A scheduled session.** Your agent's scheduler, or a timer on a machine of yours that starts
-  the agent without a terminal, runs the same prompt every few hours, with the levels that
-  session may take ("take the next approved issue of level light or standard"). It takes one
-  issue per run and ends.
-
-Run one at a time: two sessions that both add a migration or change the API collide on
-migration numbers and the generated API files, and every merge is a deploy you want to be able to tell
-apart. To stop it, turn the schedule off; or take `approved` off the issues, since a session that
-finds nothing approved ends without doing anything; `parked` holds back a single issue. Give
-these sessions GitHub access only: no cloud or database credentials. What needs them is on the
-"Ask first" list of `AGENTS.md`, and a session that reaches it stops and writes to you on the issue.
+Use one queue reader. Start it manually or schedule “Use `take-the-next-issue` for one approved
+light or standard issue. You may assign the issue and open a PR. Leave merging to me.” Pick
+one coordinator to assign parallel tasks. An assignee alone cannot prevent races between sessions
+sharing a login. Pause the schedule or remove `approved` to prevent new claims. Use `parked`
+to hold one issue. Keep production credentials out of these sessions.
 
 ## Cloud sessions
 
@@ -59,19 +59,18 @@ computer, so you can start a task from a phone and come back to a pull request. 
 (claude.ai/code) the repository prepares such a session by itself: `.claude/settings.json` has a
 `SessionStart` hook that runs `scripts/cloud-setup.sh`, which does nothing on your computer.
 
-| On your computer | In a cloud session |
-| --- | --- |
-| PostgreSQL 18 in Docker (`docker-compose.yml`) | With no Docker running, the image's own PostgreSQL, started on the same port (5434) with the same user. An older major version: fine for the tests, and production keeps its own. |
-| Playwright downloads its Chromium | The Chrome the image ships (`E2E_CHROME_PATH`): Playwright's download hosts are outside the default network allowlist. |
-| Your npm | npm is updated to 11, which `frontend/.npmrc` needs. |
-| `make setup` by hand | The script runs it and prints one line with the result; the agent fixes what it reports before the task. |
-| `gh pr` and `gh issue` | The REST API through `gh api`: the session's GitHub access refuses the other one (`ship-a-change` has the calls). |
+Supply Git, Bash, Make and uv, Node and npm, plus Docker or a Linux image with PostgreSQL
+server tools (including `pg_config`, `initdb` and `pg_ctl`) and client commands.
+Without Docker the script reuses a compatible server on localhost:5434 or initializes a
+temporary cluster in a private directory on loopback. It leaves system services alone.
+Use npm 11.10 or later. The hook can install npm under the user’s home directory. If Chromium
+downloads are blocked, set `E2E_CHROME_PATH` to the installed browser for the whole environment.
 
-Once: connect GitHub to the cloud environment with access to this repository. The default
-environment is enough (limited network access, package managers allowed). Never put a database
-connection string or a deploy token in the environment: a session does not need them, and any
-command it runs could read them. Another tool's cloud environment can run the same script as
-its set-up step: `bash scripts/cloud-setup.sh --force`.
+Other tools can run `bash scripts/cloud-setup.sh --force`. An explicit run fails on setup errors.
+With committed locks it runs `UV_LOCKED=1 make bootstrap` and preserves generated contracts.
+A first generation runs `make setup`. Review the script before enabling hooks in an unfamiliar
+checkout. Restrict network and repository access. Do not supply production connection strings
+or deployment credentials. GitHub permissions vary. Return a local handoff if writes are disabled.
 
 To let cloud sessions see production, give the environment a read-only Logfire API key (the
 Logfire step of the deploy instructions says which) as a **network secret**, not as a variable:
@@ -85,10 +84,9 @@ Codex and Claude Code find the same instructions and skills in this project. Cod
 `.claude/skills/`, a link to `.agents/skills/`. Open the project's folder in the Codex app, or run
 `codex` or `claude` in it. `make check` fails if one of those files or the link goes missing.
 
-Codex reads the first 32 KiB of `AGENTS.md` unless a setting says otherwise, and cuts a longer
-file there. `.codex/config.toml` raises that to 64 KiB (`project_doc_max_bytes`), and `make check`
-fails if `AGENTS.md` grows past it. Codex applies that file only in a project you trust: say yes
-when it asks.
+The entry point stays short. Agents read task-specific guidance under `.agents/guides/` when
+needed. `make check` validates those files and checks `AGENTS.md` against Codex’s default 32 KiB
+budget or a configured limit. Review hooks, skills and MCP access before trusting a project.
 
 `.agents/skills/` gives agents the project's own procedures and links to the skills that FastAPI,
 Typer, Pydantic AI and Logfire ship in their packages, so the guidance matches the

@@ -6,7 +6,7 @@
 # missing, one agent works without what the other knows.
 #
 # Codex reads AGENTS.md up to a number of bytes, `project_doc_max_bytes` (32768 unless
-# .codex/config.toml sets it, as a generated project's does), and cuts the rest without stopping.
+# .codex/config.toml overrides it), and cuts the rest without stopping.
 # Claude Code reads all of it. So the file must fit, or Codex works without its last sections.
 #
 # A generated project (it has .copier-answers.yml) keeps its own instructions inside AGENTS.md,
@@ -59,6 +59,16 @@ EOF
 fi
 
 if [ -f .copier-answers.yml ]; then
+  # These are links in the short entry point. Skills loaded on demand still need to exist.
+  required=(.agents/guides/{backend,libraries,operations}.md notes/README.md
+    .agents/skills/{change-the-api,continue-work,look-at-production,ship-a-change,take-the-next-issue,write-an-issue}/SKILL.md)
+  if [ -f frontend/package.json ]; then required+=(.agents/guides/frontend.md); fi
+  for path in "${required[@]}"; do
+    if [ ! -s "$path" ]; then
+      echo "Missing project guidance: $path" >&2
+      exit 1
+    fi
+  done
   start=$(grep -nxF '<!-- project:start -->' AGENTS.md | cut -d: -f1 || true)
   end=$(grep -nxF '<!-- project:end -->' AGENTS.md | cut -d: -f1 || true)
   if ! [[ $start =~ ^[0-9]+$ && $end =~ ^[0-9]+$ ]] || [ "$start" -ge "$end" ]; then
@@ -86,7 +96,7 @@ if [ ${#own[@]} -gt 0 ]; then
 fi
 
 broken=()
-# The Python version in the links' paths (python3.14) must be the project's (backend/.python-version).
+# The Python version in the links' paths (python3.15) must be the project's (backend/.python-version).
 python=$(cat backend/.python-version 2>/dev/null || true)
 linked=""
 for link in .agents/skills/*; do

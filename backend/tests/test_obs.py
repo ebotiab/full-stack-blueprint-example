@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 import httpx
+from asgi_lifespan import LifespanManager
 from fastapi import Depends, FastAPI, HTTPException
 from logfire.testing import CaptureLogfire
 from pydantic import BaseModel
@@ -16,6 +17,14 @@ from my_project.observability import (
     instrument_api,
 )
 from my_project.settings import PREFIX
+
+
+async def test_instrumented_startup() -> None:
+    """ASGITransport alone skips startup. Exercise the real integration without a database."""
+    app = FastAPI()
+    instrument_api(app)
+    async with LifespanManager(app):
+        assert app.openapi()["openapi"]
 
 
 class FakeClient:

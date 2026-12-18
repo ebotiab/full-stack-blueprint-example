@@ -7,7 +7,9 @@ description: >-
 # Change the API
 
 The contract between the API and its clients is `backend/openapi.json`, generated from the code.
-Work outward from the database to the visor, so each layer is typed by the one before it.
+Read `.agents/guides/backend.md` and `.agents/guides/frontend.md`. Test the intended
+behavior first. Register each new feature’s router in `api/main.py`. Share reusable application
+logic between HTTP and CLI entry points through typed functions.
 
 1. **Schema.** If the data changes, add `backend/src/my_project/db/migrations/NNNN_short_name.sql`
    (next number; plain SQL; one concern per file) and run `make migrate`. Never edit an applied migration.
@@ -57,7 +59,7 @@ order:
 1. **Route.** In `backend/src/my_project/api/routes.py`, delete `Message` and `list_messages`; keep
    `/api/healthz`, which the platform calls. Delete `backend/tests/test_messages.py`, the example's
    only tests.
-2. **Table.** A new migration, `NNNN_drop_messages.sql` with `DROP TABLE messages;`. Never edit
+2. **Table.** Only after confirming the data can be removed and obtaining approval, add `NNNN_drop_messages.sql` with `DROP TABLE messages;`. Never edit
    `0001_initial.sql`: it is applied wherever the project runs.
 3. **Your route**, with the steps above, then `make types`.
 4. **Visor.** `frontend/src/App.tsx` (the list and its `useEffect`), the `Message` type in

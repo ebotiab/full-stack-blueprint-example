@@ -26,7 +26,15 @@ None of them is needed to develop locally.
 
 **Database (Neon).** Create a project at https://console.neon.tech in an EU region (Frankfurt,
 `aws-eu-central-1`). Copy two connection strings from "Connect": the **direct** one, and the
-**pooled** one (host with `-pooler`).
+**pooled** one (host with `-pooler`). Migrations take a session advisory lock. Always use the
+direct connection for the migrator. Give previews a separate database with synthetic data.
+
+**Using Supabase instead.** Use its [PostgreSQL connection](https://supabase.com/docs/guides/database/connecting-to-postgres)
+in the same `DATABASE_URL`. Prefer direct mode, or the shared session pooler on port 5432
+when only IPv4 is available. Use those modes for migrations. Keep FastAPI as the only public data interface.
+[Disable the Data API](https://supabase.com/docs/guides/api/securing-your-api) before applying
+the SQL in this project. If you also need that API, isolate private tables, audit grants and
+enable and test row-level security on every exposed table first. Keep one migration history.
 
 **Logfire.** Logfire is how your coding agent sees production: the API sends a trace of every
 request, the visor sends the errors of the browser, and the agent queries them through Logfire's MCP
@@ -63,17 +71,18 @@ different, change it there. Web Analytics: turn it on in the project (no cookies
 
 **Origin secret (recommended).** So that nothing reaches the API without going through Vercel,
 generate a value (`python3 -c "import secrets; print(secrets.token_urlsafe(32))"`) and set it as
-`ORIGIN_SECRET` in the Vercel project (Production and Preview: previews call the same API) and as
+`ORIGIN_SECRET` in Vercel Production and as
 `MY_PROJECT_ORIGIN_SECRET` on the API's platform. The API then answers 403 to /api requests that did not
 come through the visor's domain (`/api/healthz` excepted), so scripts call `https://<visor>/api/…`.
+Point previews at a separate test API with its own secret, or keep previews disabled.
 Without the Vercel variable, Vercel sends the literal text `$ORIGIN_SECRET`: set both or neither.
 
 **Agent.** Set the model's key on the API's platform: `ANTHROPIC_API_KEY` for the default model, or
-the variable of the provider in `MY_PROJECT_AI_MODEL`. Until then `/api/agent` answers 503. Logfire traces keep the text of questions and
-answers; `MY_PROJECT_AGENT_TRACE_CONTENT=false` keeps only the metadata.
+the variable of the provider in `MY_PROJECT_AI_MODEL`. Without a key `/api/agent` answers 503. Pydantic AI traces omit message content by default.
+Only set `MY_PROJECT_AGENT_TRACE_CONTENT=true` after reviewing consent, redaction and retention.
 
 **GitHub.** Protect `main`: require pull requests and the checks `Backend` and `Frontend`, and
-allow auto-merge (Settings → General → "Allow auto-merge"). `make github-setup` creates the labels
+optionally allow auto-merge (Settings → General → "Allow auto-merge"). `make github-setup` creates the labels
 and the queue issue of [Handing work to agents](working-with-agents.md).
 
 **First administrator.** Once the API is deployed, create it against the production database:

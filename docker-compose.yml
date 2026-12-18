@@ -9,7 +9,7 @@ name: my-project
 services:
   postgres:
     image: postgres:18-alpine
-    container_name: my-project-postgres
+    container_name: ${COMPOSE_PROJECT_NAME:-my-project}-postgres
     environment:
       POSTGRES_USER: my_project
       POSTGRES_PASSWORD: my_project
@@ -23,8 +23,9 @@ services:
     # major starts empty and `make setup` migrates it. `docker volume ls` lists the old ones.
     volumes:
       - postgres18:/var/lib/postgresql
+    # The temporary server during initdb also accepts socket connections. Wait for TCP.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U my_project -d my_project"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U my_project -d my_project"]
       interval: 2s
       timeout: 3s
       retries: 30

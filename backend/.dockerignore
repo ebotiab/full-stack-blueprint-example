@@ -1,5 +1,7 @@
 .venv
-.env
+**/.env
+**/.env.*
+**/.logfire
 .pytest_cache
 .ruff_cache
 __pycache__

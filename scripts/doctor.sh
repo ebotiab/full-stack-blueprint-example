@@ -17,8 +17,15 @@ else bad "git is not installed" "install it from https://git-scm.com/downloads";
 if command -v uv >/dev/null 2>&1; then
   uv_version=$(uv --version | awk '{print $2}')
   # 0.9.17 reads the relative `exclude-newer = "7 days"` of backend/pyproject.toml.
-  if version_at_least "$uv_version" "0.9.17"; then ok "uv $uv_version (installs the project's Python by itself when needed)"
-  else bad "uv $uv_version is too old (0.9.17 or newer is needed)" "uv self update  (or: brew upgrade uv)"; fi
+  # Each uv release has its own download catalog. Check for an installed or downloadable
+  # stable interpreter without changing the environment or rejecting a working older uv.
+  if ! version_at_least "$uv_version" "0.9.17"; then
+    bad "uv $uv_version is too old (0.9.17 or newer is needed)" "uv self update  (or: brew upgrade uv)"
+  elif ! uv python list 3.15 --color never | grep -E '^cpython-3\.15\.[0-9]+[-+]' >/dev/null; then
+    bad "uv $uv_version cannot find stable Python 3.15" "upgrade uv or install Python 3.15 for this platform"
+  else
+    ok "uv $uv_version (Python 3.15 installed or available)"
+  fi
 else
   bad "uv is not installed" "curl -LsSf https://astral.sh/uv/install.sh | sh  (or: brew install uv)"
 fi
@@ -51,25 +58,22 @@ if command -v docker >/dev/null 2>&1; then
     ok "docker $(docker version --format '{{.Server.Version}}' 2>/dev/null) (daemon running)"
     if docker compose version >/dev/null 2>&1; then ok "docker compose $(docker compose version --short)"
     else bad "docker compose is missing" "update Docker Desktop, or install the compose plugin: https://docs.docker.com/compose/install/"; fi
+    expected=${COMPOSE_PROJECT_NAME:-my-project}
     # The local PostgreSQL port must be free, or already ours.
     owner=$(docker ps --filter "publish=5434" --format '{{.Names}}' | head -n1)
-    if [ -n "$owner" ] && [ "$owner" != "my-project-postgres" ]; then
+    if [ -n "$owner" ] && [ "$owner" != "${expected}-postgres" ]; then
       bad "port 5434 is used by the container $owner" "stop it, or move this project to a free port (commit your work first): copier update --defaults --data postgres_port=<port>"
     elif [ -z "$owner" ] && (exec 3<>/dev/tcp/127.0.0.1/5434) 2>/dev/null; then
       bad "port 5434 is used by another program" "stop it, or move this project to a free port (commit your work first): copier update --defaults --data postgres_port=<port>"
     else
       ok "port 5434 is available for PostgreSQL"
     fi
-    # Every checkout shares one Compose project, my-project (docker-compose.yml, `name:`;
-    # COMPOSE_PROJECT_NAME overrides it). A container of the same name under another Compose
-    # project is in the way: this project's own from before `name:` (named after the folder), or
-    # another project's with the same name. Removing it keeps its data, in its volume, which its
-    # Compose project uses again when it next starts.
-    expected=${COMPOSE_PROJECT_NAME:-my-project}
-    for container in my-project-postgres; do
+    # Different test projects can share this host. Never recommend removing another
+    # project's containers to resolve a name collision.
+    for container in "${expected}-postgres"; do
       project=$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$container" 2>/dev/null || true)
       if [ -n "$project" ] && [ "$project" != "$expected" ]; then
-        bad "the container $container belongs to the Compose project $project, not $expected" "docker rm -f $container  (data lives in volumes, not containers: PostgreSQL's stays in ${project}_postgres18; make setup then starts this project's own and migrates it)"
+        bad "the container $container belongs to the Compose project $project, not $expected" "choose a unique COMPOSE_PROJECT_NAME and free ports, or use an isolated environment"
       fi
     done
   elif pg_without_docker; then

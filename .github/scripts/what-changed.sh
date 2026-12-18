@@ -26,7 +26,8 @@ while IFS= read -r path; do
   [ -z "$path" ] && continue
   files=$((files + 1))
   case "$path" in
-    AGENTS.md | CLAUDE.md | .claude/skills | .agents/*) backend=true ;;
+    AGENTS.md | CLAUDE.md | .claude/skills | .agents/* | notes/README.md) backend=true ;;
+    notes/*) ;;
     .vscode/* | .claude/*) ;;
     docs/* | zensical.toml) backend=true ;;
     backend/openapi.json) backend=true; frontend=true ;;

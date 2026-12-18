@@ -20,13 +20,15 @@ keys_app = typer.Typer(help="API keys: `Authorization: Bearer <key>`.", no_args_
 app.add_typer(keys_app, name="api-keys")
 
 
-def _with_connection[T](work: Callable[[asyncpg.Connection], Awaitable[T]]) -> T:
+def _with_connection[T](
+    work: Callable[[asyncpg.Connection], Awaitable[T]], *, dsn: str | None = None
+) -> T:
     """Run `work` with a connection to the configured database (DATABASE_URL)."""
     from .db.pool import connect
     from .settings import get_settings
 
     async def go() -> T:
-        async with connect(get_settings().database_url) as conn:
+        async with connect(dsn or get_settings().database_url) as conn:
             return await work(conn)
 
     return asyncio.run(go())
@@ -36,8 +38,10 @@ def _with_connection[T](work: Callable[[asyncpg.Connection], Awaitable[T]]) -> T
 def migrate() -> None:
     """Apply pending SQL migrations (idempotent; safe to run from several processes)."""
     from .db.migrate import migrate as run_migrations
+    from .db.migrate import migration_dsn
+    from .settings import get_settings
 
-    applied = _with_connection(run_migrations)
+    applied = _with_connection(run_migrations, dsn=migration_dsn(get_settings().database_url))
     typer.echo(f"Applied: {', '.join(applied)}" if applied else "Database is up to date.")
 
 
