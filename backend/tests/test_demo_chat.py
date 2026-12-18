@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from typing import Never
 
 import asyncpg
 import httpx
@@ -162,7 +163,7 @@ async def test_failure_is_sanitized_and_reservation_is_never_refunded(
 ) -> None:
     await login(http)
 
-    async def fail(*args, **kwargs):
+    async def fail(*args: object, **kwargs: object) -> Never:
         raise ModelHTTPError(429, "test", body="SECRET-provider-payload")
 
     monkeypatch.setattr(demo_chat.agent, "run", fail)
@@ -269,7 +270,7 @@ async def test_gateway_model_pins_us_route_and_disables_transport_retries(
                 "http.response.status_code": 200,
             }
 
-        def invalid(*args, **kwargs):
+        def invalid(*args: object, **kwargs: object) -> Never:
             raise UserError("sensitive-config-detail")
 
         monkeypatch.setattr(demo_chat, "gateway_provider", invalid)
