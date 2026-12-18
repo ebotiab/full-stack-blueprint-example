@@ -32,11 +32,12 @@ def get_model() -> Model:
     That is: no key, a name Pydantic AI does not know, or a provider whose package is not
     installed (only Anthropic and OpenAI are: add `pydantic-ai-slim[<provider>]` for others).
     """
+    settings = get_settings()
     try:
-        return resolve_model(get_settings())
-    except (UserError, ImportError) as error:
+        return resolve_model(settings)
+    except UserError, ImportError:
         raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, f"The agent's model is not configured: {error}"
+            status.HTTP_503_SERVICE_UNAVAILABLE, "The agent's model is not configured."
         ) from None
 
 

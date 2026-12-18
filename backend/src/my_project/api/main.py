@@ -12,7 +12,7 @@ from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoin
 from .. import __version__, demo, demo_chat
 from ..agent import routes as agent_routes
 from ..auth import routes as auth_routes
-from ..db.migrate import migrate
+from ..db.migrate import migrate, migration_dsn
 from ..db.pool import Database, connect
 from ..demo_telemetry import trace_allowance
 from ..observability import configure_logfire, instrument_api
@@ -25,7 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
     settings = get_settings()
     database: Database = app.state.database
     if settings.migrate_on_start:
-        async with connect(settings.database_url) as conn:
+        async with connect(migration_dsn(settings.database_url)) as conn:
             applied = await migrate(conn)
         logfire.info("migrations applied at start-up: {applied}", applied=applied)
     await database.pool()

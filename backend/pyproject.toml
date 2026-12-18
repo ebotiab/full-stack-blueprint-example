@@ -3,10 +3,12 @@ name = "my-project"
 version = "0.1.0"
 description = "A FastAPI API with a React visor."
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = "==3.15.*"
 dependencies = [
     "asyncpg>=0.32.0",
-    "fastapi>=0.162.5",
+    # FastAPI 0.166 added lifespan dependencies. Logfire 6.2 tries to read request.scope
+    # during startup when there is no request. Lift this cap once test_instrumented_startup passes.
+    "fastapi>=0.165.2,<0.166",
     "httpx>=0.28.1",
     "logfire[asyncpg,fastapi,httpx]>=5.6.0",
     # The agent (agent/): Pydantic AI with the Anthropic and OpenAI providers only (the full
@@ -44,7 +46,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "ruff>=0.17.5",
     # VS Code and CI use the same language server and diagnostics.
-    "ty==1.1.0",
+    "ty==1.4.0",
     # The documentation site (../docs, ../zensical.toml; make docs).
     "zensical>=0.1.3",
     # Security audit of the GitHub Actions workflows (make check).
@@ -79,14 +81,15 @@ skip_empty = true
 
 [tool.ruff]
 line-length = 100
-target-version = "py314"
+target-version = "py315"
 
 [tool.ruff.lint]
+# ANN0 and ANN2 require typed parameters and returns, including in tests.
 # ASYNC: blocking calls inside async code. FAST: FastAPI rules. RUF: ruff's own rules.
 # S: security, among them SQL built with string formatting (S608). PT: pytest style. DTZ: dates
 # without a time zone. C4, PERF: comprehensions and loops. PTH: pathlib. T20: stray print().
 select = [
-    "E", "F", "I", "UP", "B", "SIM", "ASYNC", "FAST", "RUF",
+    "E", "F", "I", "UP", "B", "SIM", "ANN0", "ANN2", "ASYNC", "FAST", "RUF",
     "S", "PT", "DTZ", "C4", "PERF", "PTH", "T20",
 ]
 ignore = ["E501"]
@@ -100,7 +103,7 @@ ignore = ["E501"]
 
 # The required type check for this project's saved Copier profile.
 [tool.pyright]
-pythonVersion = "3.14"
+pythonVersion = "3.15"
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"

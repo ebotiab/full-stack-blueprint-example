@@ -57,15 +57,16 @@ conversation. Write it right after exploring the code, when judging the work is 
    itself describes ("the list shows the newest stop first"). "Works well" and "is fast" are not
    criteria. You are defining done for another session: write the lines now, before any code,
    and do not leave them for the session that implements.
-4. **Create it** with the level's label, then say its number and level:
+4. **Publish only when requested.** Otherwise return the draft to the owner. With permission,
+   create it with the level’s label and report its number and level.
 
    ```bash
    gh issue create --title "<the outcome, in a few words>" --label "level:standard" --body-file <file>
    ```
 
-   If `gh` answers that the label does not exist, the repository has not been set up: run
+   If `gh` answers that the label does not exist, the repository needs setup. With permission run
    `make github-setup` (it creates the labels and the queue issue, and changes nothing that
-   exists) and repeat the command. In a cloud session `gh issue` is refused: `ship-a-change`,
+   exists) and repeat the command. If only REST is available, `ship-a-change`,
    "In a cloud session", has the same commands through `gh api`.
 
 Creating an issue does not start it, and a new issue is an idea until the owner approves it

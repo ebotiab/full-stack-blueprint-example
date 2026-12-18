@@ -68,7 +68,7 @@ jobs:
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U my_project"
+          --health-cmd "pg_isready -h 127.0.0.1 -U my_project -d my_project"
           --health-interval 2s
           --health-timeout 3s
           --health-retries 30
@@ -82,7 +82,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - name: Dependencies (uv sync --locked)
@@ -112,7 +112,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          python-version: "3.14"
+          python-version: "3.15"
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - name: Annotate ty diagnostics with the locked backend tool

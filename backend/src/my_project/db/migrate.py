@@ -12,8 +12,10 @@ Run it with `my-project migrate` (or `make migrate`).
 """
 
 import hashlib
+import re
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import asyncpg
 
@@ -26,6 +28,20 @@ LOCK_KEY = int.from_bytes(hashlib.sha256(_LOCK_NAME).digest()[:8], signed=True)
 
 class MigrationError(RuntimeError):
     """An applied migration changed, or a migration failed."""
+
+
+def migration_dsn(dsn: str) -> str:
+    """The lock spans transactions. Reject known transaction poolers before opening a session."""
+    url = urlsplit(dsn)
+    host = (url.hostname or "").rstrip(".")
+    if (host.endswith(".neon.tech") and host.partition(".")[0].endswith("-pooler")) or (
+        host.endswith((".supabase.com", ".supabase.co")) and url.port == 6543
+    ):
+        raise MigrationError(
+            "Migrations require a direct or session-mode PostgreSQL connection. "
+            "Use the direct URL for this command instead of the transaction pooler."
+        )
+    return dsn
 
 
 @dataclass(frozen=True)
@@ -43,7 +59,19 @@ class Migration:
 
 
 def list_migrations(directory: Path = MIGRATIONS_DIR) -> list[Migration]:
-    return [Migration(path.stem, path) for path in sorted(directory.glob("*.sql"))]
+    # Two branches can independently choose the same next number and merge without a git conflict.
+    by_number: dict[str, Migration] = {}
+    for path in sorted(directory.glob("*.sql")):
+        if not re.fullmatch(r"[0-9]{4}_.+", path.stem):
+            raise MigrationError(f"Expected NNNN_name.sql, got {path.name}")
+        number = path.stem[:4]
+        if number in by_number:
+            raise MigrationError(
+                f"Duplicate migration number {number}: {by_number[number].path.name}, {path.name}. "
+                "Renumber the unpublished migration before applying it."
+            )
+        by_number[number] = Migration(path.stem, path)
+    return list(by_number.values())
 
 
 async def _ensure_table(conn: asyncpg.Connection) -> None:
@@ -78,15 +106,17 @@ async def migrate(conn: asyncpg.Connection, directory: Path = MIGRATIONS_DIR) ->
                 "users again. Restore the original migration and write an explicit account "
                 "conversion before applying pending migrations. See README, 'Template updates'."
             )
-        done: list[str] = []
+        # Validate all existing files before applying even an earlier pending migration.
         for migration in migrations:
             checksum = applied.get(migration.version)
-            if checksum is not None:
-                if checksum != migration.checksum:
-                    raise MigrationError(
-                        f"Migration {migration.version} changed after it was applied. "
-                        "Restore the file and add a new migration instead."
-                    )
+            if checksum is not None and checksum != migration.checksum:
+                raise MigrationError(
+                    f"Migration {migration.version} changed after it was applied. "
+                    "Restore the file and add a new migration instead."
+                )
+        done: list[str] = []
+        for migration in migrations:
+            if migration.version in applied:
                 continue
             async with conn.transaction():
                 await conn.execute(migration.sql)

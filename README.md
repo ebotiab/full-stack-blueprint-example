@@ -29,9 +29,9 @@ ends your session. Visitor conversations are never published automatically.
 
 <!-- project:end -->
 
-- **API**: FastAPI on Python 3.14, PostgreSQL through asyncpg with plain SQL migrations, traces in Logfire.
+- **API**: FastAPI on Python 3.15, PostgreSQL through asyncpg with plain SQL migrations, traces in Logfire.
 - **Visor**: Vite + React + TypeScript + Tailwind CSS 4, calling the API through a client typed from its OpenAPI schema.
-- **Deploy**: the API on Render, the visor on Vercel, the database on Neon.
+- **Deploy**: the API on Render, the visor on Vercel, PostgreSQL on Neon by default.
 
 Working with a coding agent? It reads [AGENTS.md](AGENTS.md), which has the layout, the commands
 and the conventions; this README covers the same ground for people.
@@ -56,7 +56,10 @@ Optional local settings: `backend/.env.example` and `frontend/.env.example`.
 
 | Command | What it does |
 | --- | --- |
+| `make context` | Shows the checkout, commit, package, local database name and changed paths. |
 | `make check` | Formatting, lint, types, API contract, tests, build and Playwright: what the CI runs. |
+| `make check-python` | Quick feedback from Ruff, pyright and pytest without the database tests. Needs only uv and the committed lockfile. |
+| `make bootstrap` | Install dependencies and migrate locally without regenerating the API contract. |
 | `make test` | pytest and Vitest; `make e2e` runs Playwright. |
 | `make coverage` | The backend lines that no test runs (a report, no threshold). |
 | `make fmt` | Formats and auto-fixes the code. |

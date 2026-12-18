@@ -22,8 +22,13 @@ playwright-report/
 
 # Local settings and secrets
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
+.claude/settings.local.json
+CLAUDE.local.md
+.obsidian/
+.trash/
 .vercel/
 
 # Editors and OS

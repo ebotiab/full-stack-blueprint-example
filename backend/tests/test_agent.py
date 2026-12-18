@@ -43,7 +43,7 @@ MODEL = "anthropic:claude-opus-5-5"
 def no_model_key(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
     """No provider key (nor a model choice) in the environment or a .env file, restored after."""
     monkeypatch.chdir(tmp_path)
-    for name in (*PROVIDER_KEYS, f"{PREFIX}AI_MODEL"):
+    for name in (*PROVIDER_KEYS, f"{PREFIX}AI_MODEL", f"{PREFIX}AGENT_TRACE_CONTENT"):
         # setenv first records the variable, so whatever the test sets (load_dotenv) is undone.
         monkeypatch.setenv(name, "")
         monkeypatch.delenv(name)
@@ -138,7 +138,7 @@ async def test_agent_answers() -> None:
 async def test_agent_without_a_model_key_answers_503(no_model_key: Path) -> None:
     response = await ask(agent_app(), "What time is it?")
     assert response.status_code == 503
-    assert "ANTHROPIC_API_KEY" in response.json()["detail"]
+    assert "ANTHROPIC_API_KEY" not in response.text
 
 
 @pytest.mark.parametrize("question", ["", "x" * 2001])
@@ -172,7 +172,7 @@ async def test_agent_answers_503_for_a_provider_that_is_not_installed(
     get_settings.cache_clear()
     response = await ask(agent_app(), "Hello?")
     assert response.status_code == 503
-    assert "pydantic-ai-slim[groq]" in response.json()["detail"]
+    assert "groq" not in response.text
 
 
 async def test_agent_answers_502_when_the_provider_fails() -> None:
@@ -190,9 +190,10 @@ async def test_agent_requires_sign_in() -> None:
 
 
 def test_instrument_agent_follows_the_trace_content_setting(
-    monkeypatch: pytest.MonkeyPatch,
+    no_model_key: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: list[dict[str, object]] = []
     monkeypatch.setattr(logfire, "instrument_pydantic_ai", lambda **kwargs: calls.append(kwargs))
-    instrument_agent(Settings(agent_trace_content=False))
-    assert calls == [{"include_content": False}]
+    instrument_agent(Settings())
+    instrument_agent(Settings(agent_trace_content=True))
+    assert calls == [{"include_content": False}, {"include_content": True}]
