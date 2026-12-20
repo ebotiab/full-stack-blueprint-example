@@ -1,9 +1,11 @@
 """Settings read from the environment (and from backend/.env). Everything works locally without credentials."""
 
+import re
 from functools import lru_cache
-from typing import Annotated
+from typing import Annotated, Self
+from urllib.parse import urlsplit
 
-from pydantic import AliasChoices, Field, field_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 #: Prefix of this project's environment variables.
@@ -59,6 +61,26 @@ class Settings(BaseSettings):
         if isinstance(value, str):
             return [origin.strip() for origin in value.split(",") if origin.strip()]
         return value
+
+    @model_validator(mode="after")
+    def _use_direct_neon_for_demo(self) -> Self:
+        """Migrations and chat both hold session locks across transactions."""
+        if not self.demo_enabled:
+            return self
+        url = urlsplit(self.database_url)
+        if url.scheme not in {"postgres", "postgresql"}:
+            return self
+        # Neon adds -pooler to the endpoint ID. Keep the encoded userinfo and TLS options.
+        userinfo, at, address = url.netloc.rpartition("@")
+        match = re.fullmatch(
+            r"(ep-[a-z0-9-]+)-pooler((?:\.[a-z0-9-]+)+\.neon\.tech\.?(?::[0-9]+)?)",
+            address,
+            flags=re.IGNORECASE | re.ASCII,
+        )
+        if match:
+            direct = userinfo + at + match[1] + match[2]
+            self.database_url = url._replace(netloc=direct).geturl()
+        return self
 
 
 @lru_cache

@@ -2,6 +2,7 @@
 // Run from the repository root after the providers report the intended deployments live:
 //   node scripts/verify-live-demo.mjs
 //   node scripts/verify-live-demo.mjs --public-trace  (signed-out observability only)
+//   EXPECTED_API_COMMIT=<sha> node scripts/verify-live-demo.mjs --deployment  (one chat turn)
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -9,6 +10,9 @@ import { createRequire } from 'node:module'
 
 const require = createRequire(new URL('../frontend/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
+const deployment = process.argv.includes('--deployment')
+if (deployment) assert.match(process.env.EXPECTED_API_COMMIT ?? '', /^[a-f0-9]{40}$/)
+let stage = 'opening the demo'
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8')
 const demoUrl = readme.match(/\[Open the live demo\]\((https:\/\/[^)]+)\)/)?.[1]
 const docsUrl = readme.match(/\[Public API documentation\]\((https:\/\/[^)]+)\)/)?.[1]
@@ -31,12 +35,13 @@ page.on('response', (response) => {
 
 async function sendChat(chatPage, message) {
   await chatPage.getByLabel('Your message').fill(message)
-  const reply = chatPage.waitForResponse(
-    (response) => response.url().endsWith('/api/demo-chat') && response.request().method() === 'POST',
-    { timeout: 60_000 },
-  )
-  await chatPage.getByRole('button', { name: 'Send', exact: true }).click()
-  const response = await reply
+  const [response] = await Promise.all([
+    chatPage.waitForResponse(
+      (response) => response.url().endsWith('/api/demo-chat') && response.request().method() === 'POST',
+      { timeout: 60_000 },
+    ),
+    chatPage.getByRole('button', { name: 'Send', exact: true }).click(),
+  ])
   assert.equal(response.status(), 200)
   const turn = await response.json()
   assert.ok(turn.answer.length > 0)
@@ -76,11 +81,15 @@ async function verifyPublicTrace() {
 }
 
 async function verifyVisitorJourney() {
-  // Follow the actual README link, starting without cookies for GitHub, Vercel or this app.
-  await page.goto('https://github.com/ebotiab/full-stack-blueprint-example', { timeout: 120_000 })
-  const link = page.getByRole('link', { name: 'Open the live demo', exact: true })
-  assert.equal(await link.getAttribute('href'), demoUrl)
-  await link.click()
+  if (deployment) {
+    // Test the production URL from the checked-out README independently of GitHub's UI.
+    await page.goto(demoUrl, { timeout: 120_000 })
+  } else {
+    await page.goto('https://github.com/ebotiab/full-stack-blueprint-example', { timeout: 120_000 })
+    const link = page.getByRole('link', { name: 'Open the live demo', exact: true })
+    assert.equal(await link.getAttribute('href'), demoUrl)
+    await link.click()
+  }
   await page.waitForURL(`${demoUrl}/`, { timeout: 120_000 })
   const button = page.getByRole('button', { name: 'Try the demo', exact: true })
   await button.waitFor({ timeout: 120_000 })
@@ -88,9 +97,11 @@ async function verifyVisitorJourney() {
 
   await page.getByRole('heading', { name: 'How the chat works' }).waitFor()
 
-  const loginResult = page.waitForResponse((response) => response.url().endsWith('/api/auth/login'))
-  await button.click()
-  const login = await loginResult
+  stage = 'visitor sign-in and message list'
+  const [login] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith('/api/auth/login')),
+    button.click(),
+  ])
   assert.equal(login.status(), 200)
   assert.equal((await login.json()).is_admin, false)
   const list = page.getByRole('list', { name: 'Messages' })
@@ -100,11 +111,13 @@ async function verifyVisitorJourney() {
   const session = (await context.cookies()).find((cookie) => cookie.name === '__Host-session')
   assert.ok(session?.httpOnly && session.secure && session.sameSite === 'Lax')
 
+  stage = 'API health and commit'
   const health = await context.request.get(`${demoUrl}/api/healthz`)
   assert.equal(health.status(), 200)
   const serving = await health.json()
   assert.match(serving.commit, /^[a-f0-9]{40}$/)
   if (process.env.EXPECTED_API_COMMIT) assert.equal(serving.commit, process.env.EXPECTED_API_COMMIT)
+  stage = 'session persistence and stored messages'
   const messages = await context.request.get(`${demoUrl}/api/messages`)
   assert.equal(messages.status(), 200)
   assert.equal(messages.headers()['cache-control'], 'no-store')
@@ -117,7 +130,22 @@ async function verifyVisitorJourney() {
 
   let chatExecution = null
   let sessionLimitChecked = false
-  if (process.env.VERIFY_CHAT === '1') {
+  if (deployment) {
+    stage = 'chat availability and quota'
+    const status = await context.request.get(`${demoUrl}/api/demo-chat`)
+    assert.equal(status.status(), 200)
+    assert.equal((await status.json()).available, true, 'Chat unavailable or out of quota')
+    stage = 'one chat turn and PostgreSQL tool use'
+    const turn = await sendChat(page, 'Read the stored messages and summarize them.')
+    assert.equal(turn.execution.commit, serving.commit)
+    assert.equal(turn.execution.tool_used, true)
+    assert.ok(turn.execution.rows_read > 0 && turn.execution.rows_read <= 4)
+    stage = 'chat response details'
+    const conversation = page.getByRole('list', { name: 'Conversation' })
+    await conversation.getByText('Inside this response').click()
+    await conversation.getByText(/PostgreSQL tool/).waitFor()
+    chatExecution = { rowsRead: turn.execution.rows_read, modelRequests: turn.execution.model_requests }
+  } else if (process.env.VERIFY_CHAT === '1') {
     // Three admitted requests: a tool turn, a follow-up, and the same follow-up in a fresh session.
     const marker = `DEMO-${randomBytes(4).toString('hex')}`
     const recall = 'What was the fictional label in my previous message? If there was none, say NONE.'
@@ -172,6 +200,7 @@ async function verifyVisitorJourney() {
     assert.equal((await chatStatus.json()).available, false, 'Omit VERIFY_CHAT only for an explicitly inactive chat')
   }
 
+  stage = 'visitor restrictions and sign-out'
   const anonymous = await browser.newContext()
   assert.equal((await anonymous.request.get(`${demoUrl}/api/messages`)).status(), 401)
   await anonymous.close()
@@ -182,13 +211,16 @@ async function verifyVisitorJourney() {
   })).status(), 403)
 
   if (process.env.DEMO_SCREENSHOT) await page.screenshot({ path: process.env.DEMO_SCREENSHOT, fullPage: true })
-  const logoutResult = page.waitForResponse((response) => response.url().endsWith('/api/auth/logout'))
-  await page.getByRole('button', { name: 'Sign out', exact: true }).click()
-  assert.equal((await logoutResult).status(), 204)
+  const [logout] = await Promise.all([
+    page.waitForResponse((response) => response.url().endsWith('/api/auth/logout')),
+    page.getByRole('button', { name: 'Sign out', exact: true }).click(),
+  ])
+  assert.equal(logout.status(), 204)
   await button.waitFor()
   assert.equal((await context.request.get(`${demoUrl}/api/auth/me`)).status(), 401)
   assert.equal((await context.cookies()).some((cookie) => cookie.name === '__Host-session'), false)
 
+  stage = 'API documentation and browser errors'
   await page.goto(docsUrl)
   await page.getByRole('heading', { name: /My Project API/ }).waitFor()
   const schema = await context.request.get(`${demoUrl}/openapi.json`)
@@ -200,12 +232,19 @@ async function verifyVisitorJourney() {
 }
 
 try {
-  await verifyPublicTrace()
   if (process.argv.includes('--public-trace')) {
+    assert.ok(!deployment, 'Select one verification mode')
+    await verifyPublicTrace()
     console.log('Verified signed-out access from the demo to the official Logfire trace and its SQL span.')
   } else {
+    if (!deployment) await verifyPublicTrace()
     await verifyVisitorJourney()
   }
+} catch (error) {
+  if (!deployment) throw error
+  // Playwright and assertion errors can include request headers or complete responses.
+  console.error(`Live demo verification failed during ${stage}.`)
+  process.exitCode = 1
 } finally {
   await context.close()
   await browser.close()

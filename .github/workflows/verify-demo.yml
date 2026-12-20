@@ -1,0 +1,36 @@
+name: Verify live demo
+
+# Manual only. A successful visit consumes one of the demo's shared chat turns.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+concurrency: verify-live-demo
+
+jobs:
+  verify:
+    if: github.repository == 'ebotiab/full-stack-blueprint-example' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Install the locked browser tools
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install chromium
+      - name: Check the deployed API, visitor session, chat and API docs
+        run: |
+          # Render only redeploys when backend/ changes.
+          EXPECTED_API_COMMIT="$(git log -1 --format=%H -- backend/)"
+          export EXPECTED_API_COMMIT
+          test -n "$EXPECTED_API_COMMIT"
+          node scripts/verify-live-demo.mjs --deployment

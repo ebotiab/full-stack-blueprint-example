@@ -10,9 +10,58 @@ from asgi_lifespan import LifespanManager
 from my_project import demo
 from my_project.api.main import create_app
 from my_project.auth import sessions
-from my_project.settings import PREFIX, get_settings
+from my_project.db.migrate import MigrationError, migration_dsn
+from my_project.settings import PREFIX, Settings, get_settings
 
 SAME_ORIGIN = {"Sec-Fetch-Site": "same-origin"}
+
+
+def test_demo_uses_direct_neon_for_migrations_and_chat(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Render supplies DATABASE_URL. Only the endpoint suffix should change.
+    prefix = "postgresql://user-pooler:p%40ss%3A-pooler@ep-example"
+    suffix = (
+        ".c-9.eu-central-1.aws.neon.tech:5432/db-pooler?sslmode=require&channel_binding=require"
+    )
+    pooled = prefix + "-pooler" + suffix
+    monkeypatch.delenv(f"{PREFIX}DATABASE_URL", raising=False)
+    monkeypatch.setenv("DATABASE_URL", pooled)
+    monkeypatch.setenv(f"{PREFIX}DEMO_ENABLED", "true")
+    settings = Settings()
+    assert settings.database_url == prefix + suffix
+    assert migration_dsn(settings.database_url) == settings.database_url
+
+    monkeypatch.setenv(f"{PREFIX}DEMO_ENABLED", "false")
+    assert Settings().database_url == pooled
+    with pytest.raises(MigrationError, match="session-mode"):
+        migration_dsn(Settings().database_url)
+
+
+@pytest.mark.parametrize(
+    ("host", "expected"),
+    [
+        ("ep-name-pooler.eu.aws.neon.tech", "ep-name.eu.aws.neon.tech"),
+        ("EP-Name-POOLER.eu.aws.neon.tech.", "EP-Name.eu.aws.neon.tech."),
+        ("ep-name.eu.aws.neon.tech", "ep-name.eu.aws.neon.tech"),
+        ("db-pooler.eu.aws.neon.tech", "db-pooler.eu.aws.neon.tech"),
+        ("ep-name-pooler.eu.aws.neon.tech.example", "ep-name-pooler.eu.aws.neon.tech.example"),
+        ("localhost:5434", "localhost:5434"),
+        ("[::1]:5432", "[::1]:5432"),
+        ("aws-0-eu.pooler.supabase.com:6543", "aws-0-eu.pooler.supabase.com:6543"),
+    ],
+)
+def test_demo_only_changes_neon_pooler_hosts(
+    monkeypatch: pytest.MonkeyPatch, host: str, expected: str
+) -> None:
+    monkeypatch.setenv(f"{PREFIX}DEMO_ENABLED", "true")
+    monkeypatch.setenv(f"{PREFIX}DATABASE_URL", f"postgres://{host}/db?application_name=-pooler")
+    assert Settings().database_url == f"postgres://{expected}/db?application_name=-pooler"
+
+
+def test_demo_does_not_rewrite_unrelated_urls(monkeypatch: pytest.MonkeyPatch) -> None:
+    url = "https://ep-name-pooler.eu.aws.neon.tech/db"
+    monkeypatch.setenv(f"{PREFIX}DEMO_ENABLED", "true")
+    monkeypatch.setenv(f"{PREFIX}DATABASE_URL", url)
+    assert Settings().database_url == url
 
 
 @pytest.fixture
