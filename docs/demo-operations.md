@@ -21,11 +21,30 @@ Production enables the chat through its verified Groq Free route. Fresh installa
 Login attempts share the PostgreSQL token bucket (burst of ten, one replenished per minute).
 Do not store private data in this database or reuse this mode for another application.
 
+### Database connections
+
+Use the direct [Neon connection string](https://neon.com/docs/connect/connection-pooling)
+for this demo. The migration runner and the chat concurrency limit both depend on PostgreSQL
+session locks across transactions. The API already limits its own asyncpg pool to three
+connections in production.
+
+With `MY_PROJECT_DEMO_ENABLED=true`, the application also accepts Neon's pooled URL. It
+removes the `-pooler` suffix from the Neon endpoint ID before opening any connections.
+The database, role, password, port and TLS options stay the same. Other providers and
+installations with demo mode disabled keep their configured URL. Leave migration checks on.
+
 ## Verify a release
 
 After merging on green, wait for both providers' deployments, then compare their Git SHAs with
 the intended commit. A frontend-only change can leave Render on the last backend commit because
 its root directory is `backend`.
+
+For a release check, run **Actions → Verify live demo → Run workflow** on `main` after Render
+reports the new instance live. It compares the API commit with the last change to `backend/`,
+signs in as a visitor, reads the stored rows, checks one chat response and signs out. It also
+checks the API documentation. The workflow consumes one shared chat attempt, runs only on
+request and needs no deployment secrets. The full local check below also verifies the public
+trace and conversation isolation.
 
 ```bash
 VERIFY_CHAT=1 node scripts/verify-live-demo.mjs
